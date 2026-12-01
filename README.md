@@ -59,16 +59,27 @@ Fill in `.env.local`:
 
 Optional: `GEMINI_MODEL` (defaults to `gemini-1.5-flash`) and `CRON_SECRET` (protects the cron route).
 
-Apply the migrations in `supabase/migrations/` in order:
+### Fresh Supabase project
 
-```bash
-npx supabase db push
-```
+1. Create a project at [supabase.com/dashboard](https://supabase.com/dashboard), then copy its URL,
+   anon key, and service-role key into `.env.local` (and Vercel).
+2. Open **SQL Editor** and run each file in `supabase/migrations/` in order:
+   `001_base.sql`, `002_add_interview_date.sql`, `003_super_app.sql`, `004_grants.sql`,
+   `005_expenses.sql`, `006_deadlines_resume_prep.sql`, `007_poll_votes.sql`.
+   `001_base.sql` creates `job_applications` and the private `documents` storage bucket;
+   the later files build on it, so the order matters.
+3. Under **Authentication → Providers → Email**, either create your account with
+   **Add user** (tick *Auto Confirm User*) or enable magic links. Turn off public signups
+   if this is a single-user install.
+4. Run `npm run dev` and sign in.
+
+If you use the Supabase CLI instead, link the project and run `npx supabase db push`
+(the same files are applied in filename order).
 
 ## Chrome extension
 
 Open `chrome://extensions`, enable Developer mode, and **Load unpacked** → `extension/`. Then paste
-your User ID from **Settings → Clipper Setup**. To use a deployed API, update `API_BASE` in
+the clipper token from **Settings → Clipper Setup**. To use a deployed API, update `API_BASE` in
 `extension/popup.js` and `host_permissions` in `extension/manifest.json`.
 
 ## Deploy

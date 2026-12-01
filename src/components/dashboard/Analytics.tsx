@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import {
   Bar,
   BarChart,
@@ -20,13 +20,15 @@ import {
 } from "recharts";
 import type { JobApplication, JobStatus } from "@/types/database";
 import { JOB_STATUSES } from "@/types/database";
+import { toTitle, weekStart } from "@/lib/date-utils";
+import { ChartTooltip } from "@/components/ui/ChartTooltip";
 
 const STATUS_FILL: Record<JobStatus, string> = {
-  wishlist: "#CBD5E1",
-  applied: "#4F46E5",
-  interview: "#F59E0B",
-  offered: "#10B981",
-  rejected: "#F43F5E",
+  wishlist: "#D2CEC2",
+  applied: "#0F766E",
+  interview: "#D97706",
+  offered: "#0E9F6E",
+  rejected: "#BE123C",
 };
 
 type DateRange = "all" | "7d" | "30d" | "90d";
@@ -37,68 +39,35 @@ const RANGE_DAYS: Record<Exclude<DateRange, "all">, number> = {
   "90d": 90,
 };
 
-function toTitle(s: string): string {
-  return s.charAt(0).toUpperCase() + s.slice(1);
-}
-
-function ChartTooltip({
-  active,
-  payload,
-  label,
-}: {
-  active?: boolean;
-  payload?: { name?: string; value?: number | string }[];
-  label?: string;
-}) {
-  if (!active || !payload?.length) return null;
-  const p = payload[0];
-  return (
-    <div className="rounded-lg border border-slate-200 bg-white px-3 py-1.5 shadow-lg">
-      <p className="tnum text-xs font-semibold text-slate-900">
-        {label ?? p.name}: {p.value}
-      </p>
-    </div>
-  );
-}
-
-function weekStart(d: Date): Date {
-  const copy = new Date(d);
-  const day = (copy.getDay() + 6) % 7;
-  copy.setDate(copy.getDate() - day);
-  copy.setHours(0, 0, 0, 0);
-  return copy;
-}
-
-const cardClass =
-  "bg-white rounded-xl border border-slate-200 shadow-sm";
+const cardClass = "bg-white rounded-xl border border-slate-200";
 const headClass = "px-4 py-3 border-b border-slate-100";
 const titleClass = "text-base font-semibold text-slate-900";
 
-// Evaluated once at import so range filtering stays stable across re-renders.
-const FILTER_NOW = Date.now();
-
 export function Analytics({ applications }: { applications: JobApplication[] }) {
   const [range, setRange] = useState<DateRange>("all");
-  const [role, setRole] = useState("");
+  // Wall clock for range filtering and deadline checks. Starts at 0 so the
+  // first paint is deterministic, then refreshes every minute.
+  const [now, setNow] = useState(0);
+
+  useEffect(() => {
+    const tick = () => setNow(Date.now());
+    const first = setTimeout(tick, 0);
+    const id = setInterval(tick, 60_000);
+    return () => {
+      clearTimeout(first);
+      clearInterval(id);
+    };
+  }, []);
 
   const scoped = useMemo(() => {
-    const q = role.trim().toLowerCase();
+    if (range === "all" || now === 0) return applications;
     return applications.filter((a) => {
-      if (range !== "all") {
-        const created = new Date(a.created_at).getTime();
-        if (Number.isNaN(created) || FILTER_NOW - created > RANGE_DAYS[range] * 24 * 3600 * 1000) {
-          return false;
-        }
-      }
-      if (q) {
-        return (
-          a.position_title.toLowerCase().includes(q) ||
-          a.company_name.toLowerCase().includes(q)
-        );
-      }
-      return true;
+      const created = new Date(a.created_at).getTime();
+      return (
+        !Number.isNaN(created) && now - created <= RANGE_DAYS[range] * 24 * 3600 * 1000
+      );
     });
-  }, [applications, range, role]);
+  }, [applications, range, now]);
 
   const counts = useMemo(() => {
     const acc = {} as Record<JobStatus, number>;
@@ -142,10 +111,10 @@ export function Analytics({ applications }: { applications: JobApplication[] }) 
     const reachedInterview = counts.interview + counts.offered + counts.rejected;
     const movedBeyondWishlist = total - counts.wishlist;
     return [
-      { stage: 'Tracked', value: total, fill: '#CBD5E1' },
-      { stage: 'Applied', value: movedBeyondWishlist, fill: '#818CF8' },
-      { stage: 'Interview', value: reachedInterview, fill: '#4F46E5' },
-      { stage: 'Offer', value: counts.offered, fill: '#10B981' },
+      { stage: "Tracked", value: total, fill: "#D2CEC2" },
+      { stage: "Applied", value: movedBeyondWishlist, fill: "#3FAE99" },
+      { stage: "Interview", value: reachedInterview, fill: "#D97706" },
+      { stage: "Offer", value: counts.offered, fill: "#0E9F6E" },
     ];
   }, [total, counts]);
 
@@ -167,20 +136,23 @@ export function Analytics({ applications }: { applications: JobApplication[] }) 
 
   // Deadlines the user set that have already passed, split by whether they acted.
   const deadlineMisses = useMemo(() => {
-    const withDeadline = scoped.filter((a) => a.deadline && a.status !== 'wishlist');
-    const missed = withDeadline.filter(
-      (a) => new Date(a.deadline!).getTime() < FILTER_NOW && a.status === 'rejected'
-    ).length;
+    const withDeadline = scoped.filter((a) => a.deadline && a.status !== "wishlist");
+    const missed =
+      now === 0
+        ? 0
+        : withDeadline.filter(
+            (a) => new Date(a.deadline!).getTime() < now && a.status === "rejected"
+          ).length;
     return { total: withDeadline.length, missed };
-  }, [scoped]);
+  }, [scoped, now]);
 
-  const gridStroke = "#E5E7EB";
-  const tickFill = "#6B7280";
-  const cursorFill = "#F1F5F9";
-  const lineStroke = "#4F46E5";
+  const gridStroke = "#E2DFD6";
+  const tickFill = "#6B665C";
+  const cursorFill = "#EFEDE7";
+  const lineStroke = "#0F766E";
 
   const rangeChip = (active: boolean) =>
-    `tnum text-xs font-semibold px-2.5 py-1 rounded-full transition-colors ${
+    `tap tnum text-xs font-semibold px-3 py-2 rounded-full transition-colors ${
       active
         ? "bg-slate-900 text-white"
         : "bg-slate-100 text-slate-600 hover:bg-slate-200"
@@ -202,16 +174,6 @@ export function Analytics({ applications }: { applications: JobApplication[] }) 
             {r === "all" ? "All time" : `Last ${r}`}
           </button>
         ))}
-        <span className="text-xs font-semibold text-slate-500 ml-2">Role</span>
-        <label htmlFor="analytics-role" className="sr-only">Filter by role or company</label>
-        <input
-          id="analytics-role"
-          type="search"
-          value={role}
-          onChange={(e) => setRole(e.target.value)}
-          placeholder="e.g. frontend"
-          className="rounded-lg bg-slate-100 border border-transparent px-3 py-1.5 text-xs text-slate-900 placeholder:text-slate-400 focus:outline-none focus:bg-white focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500"
-        />
         <span className="tnum ml-auto text-xs text-slate-500">
           {total} in view
         </span>
@@ -281,7 +243,7 @@ export function Analytics({ applications }: { applications: JobApplication[] }) 
                     ))}
                     <LabelList
                       position="right"
-                      fill="#111827"
+                      fill="#3A362E"
                       stroke="none"
                       dataKey="stage"
                       fontSize={11}
@@ -320,19 +282,19 @@ export function Analytics({ applications }: { applications: JobApplication[] }) 
           <div className={`${cardClass} p-5 flex flex-col justify-center`}>
             <p className="text-xs font-medium text-slate-500">Avg to interview</p>
             <p className="tnum text-3xl font-bold text-slate-900 leading-none mt-2">
-              {avgDaysToInterview === null ? "—" : `${avgDaysToInterview}d`}
+              {avgDaysToInterview === null ? "n/a" : `${avgDaysToInterview}d`}
             </p>
             <p className="text-[11px] text-slate-500 mt-2">
               From adding a job to its interview date
             </p>
           </div>
           <div className={`${cardClass} p-5 flex flex-col justify-center`}>
-            <p className="text-xs font-medium text-slate-500">Deadlines tracked</p>
+            <p className="text-xs font-medium text-slate-500">Deadlines set</p>
             <p className="tnum text-3xl font-bold text-slate-900 leading-none mt-2">
               {deadlineMisses.total}
             </p>
             <p className="text-[11px] text-slate-500 mt-2">
-              {deadlineMisses.missed} ended in rejection
+              {deadlineMisses.missed} now rejected
             </p>
           </div>
         </div>
@@ -388,7 +350,7 @@ export function Analytics({ applications }: { applications: JobApplication[] }) 
 
         <div className={`col-span-12 xl:col-span-8 ${cardClass}`}>
           <header className={headClass}>
-            <h2 className={titleClass}>Weekly applications · last 10 weeks</h2>
+            <h2 className={titleClass}>Weekly applications, last 10 weeks</h2>
           </header>
           <div className="p-4 h-64">
             <ResponsiveContainer width="100%" height="100%">

@@ -43,6 +43,55 @@ export function formatDeadlineDate(iso: string): string {
   return d.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
 }
 
+/** "Nov 28, 2026" (or the raw value when it is not a valid date). */
+export function formatDate(iso: string): string {
+  return formatDeadlineDate(iso);
+}
+
+/** "Nov 28, 2026, 09:30" with an optional year. */
+export function formatDateTime(iso: string, withYear = false): string {
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return iso;
+  return d.toLocaleString('en-US', {
+    month: 'short',
+    day: 'numeric',
+    ...(withYear ? { year: 'numeric' as const } : {}),
+    hour: '2-digit',
+    minute: '2-digit',
+  });
+}
+
+/** ISO timestamp -> value for `<input type="datetime-local">` in local time. */
+export function toLocalInput(iso: string | null): string {
+  if (!iso) return '';
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return '';
+  const pad = (n: number) => String(n).padStart(2, '0');
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+}
+
+/** "applied" -> "Applied" */
+export function toTitle(s: string): string {
+  return s.charAt(0).toUpperCase() + s.slice(1);
+}
+
+/** "cover_letters" -> "Cover Letters" */
+export function toTitleCase(s: string): string {
+  return s
+    .split(/[\s_]+/)
+    .map((w) => (w ? w.charAt(0).toUpperCase() + w.slice(1) : w))
+    .join(' ');
+}
+
+/** Monday 00:00 of the week containing `d`. */
+export function weekStart(d: Date): Date {
+  const copy = new Date(d);
+  const day = (copy.getDay() + 6) % 7;
+  copy.setDate(copy.getDate() - day);
+  copy.setHours(0, 0, 0, 0);
+  return copy;
+}
+
 /** Active applications with a deadline inside `withinDays` (used by the filter). */
 export function isExpiringSoon(
   deadline: string | null,

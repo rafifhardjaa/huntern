@@ -1,21 +1,15 @@
 import { useDroppable } from "@dnd-kit/core";
 import type { JobApplication } from "@/types/database";
 import { JobCard } from "@/components/kanban/JobCard";
+import { toTitleCase } from "@/lib/date-utils";
 
 const EMPTY_MESSAGES: Record<string, string> = {
-  wishlist: "No wishes yet — dream big!",
-  applied: "Nothing applied — shoot your shot!",
-  interview: "No interviews yet — keep going!",
-  offered: "No offers yet — keep going!",
-  rejected: "No rejections — stay sharp!",
+  wishlist: "Nothing saved yet.",
+  applied: "No applications sent yet.",
+  interview: "No interviews yet.",
+  offered: "No offers yet.",
+  rejected: "No rejections yet.",
 };
-
-function toTitleCase(s: string): string {
-  return s
-    .split(/[\s_]+/)
-    .map((w) => (w ? w.charAt(0).toUpperCase() + w.slice(1) : w))
-    .join(" ");
-}
 
 interface ColumnProps {
   status: string;
@@ -29,20 +23,18 @@ export function Column({ status, applications, onSelectJob }: ColumnProps) {
   return (
     <section
       aria-label={`${toTitleCase(status)} column`}
-      className="bg-white rounded-lg border border-slate-200 shadow-sm p-3 flex flex-col"
+      className="bg-white rounded-lg border border-slate-200 p-3 flex flex-col"
     >
       <header className="flex items-center justify-between mb-3 px-1">
-        <h2 className="text-sm font-semibold text-slate-900">
-          {toTitleCase(status)}
-        </h2>
+        <h2 className="text-sm font-semibold text-slate-900">{toTitleCase(status)}</h2>
         <span className="tnum text-xs font-semibold px-2.5 py-1 rounded-full bg-slate-100 text-slate-600">
           {applications.length}
         </span>
       </header>
       <div
         ref={setNodeRef}
-        className={`space-y-3 min-h-24 p-1 rounded-lg transition-all duration-200 ease-in-out ${
-          isOver ? "bg-indigo-50 ring-2 ring-indigo-200" : ""
+        className={`space-y-3 min-h-24 p-1 rounded-lg transition-colors ${
+          isOver ? "bg-indigo-50 ring-2 ring-indigo-300" : ""
         }`}
       >
         {applications.length === 0 ? (

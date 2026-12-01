@@ -10,42 +10,22 @@ import { StatsGrid } from "@/components/dashboard/StatsGrid";
 import { KanbanPreview } from "@/components/dashboard/KanbanPreview";
 import { InterviewsCard } from "@/components/dashboard/InterviewsCard";
 import { FilterBar, type SortOrder, type StatusFilter } from "@/components/dashboard/FilterBar";
-import { isExpiringSoon, deadlineUrgency, formatRelativeDeadline } from "@/lib/date-utils";
+import { formatDateTime, isExpiringSoon } from "@/lib/date-utils";
+import { upcomingInterviews } from "@/lib/applications";
 import { Analytics } from "@/components/dashboard/Analytics";
 import { LinksWidget } from "@/components/dashboard/LinksWidget";
 import { PollsView } from "@/components/dashboard/PollsView";
 import { DocumentsView } from "@/components/dashboard/DocumentsView";
 import { ExpensesView } from "@/components/dashboard/ExpensesView";
-import { DevApiSection } from "@/components/dashboard/DevApiSection";
+import { DashboardSkeleton } from "@/components/dashboard/DashboardSkeleton";
+import { EmptyState } from "@/components/dashboard/EmptyState";
+import { InterviewsView } from "@/components/dashboard/InterviewsView";
+import { CoverLettersView } from "@/components/dashboard/CoverLettersView";
+import { SettingsView } from "@/components/dashboard/SettingsView";
 import { Button } from "@/components/ui/Button";
-import { Card } from "@/components/ui/Card";
-import { ResumeManager } from "@/components/settings/ResumeManager";
 import { InterviewDateModal } from "@/components/dashboard/InterviewDateModal";
 import { AddJobModal, type NewJobInput } from "@/components/kanban/AddJobModal";
 import { JobDetailModal, type JobPatch } from "@/components/kanban/JobDetailModal";
-
-function DashboardSkeleton() {
-  return (
-    <div className="flex min-h-screen bg-slate-50">
-      <div className="hidden lg:block w-60 shrink-0 border-r border-slate-200 bg-white" />
-      <div className="flex-1 p-4 md:p-6 space-y-4">
-        <div className="h-20 rounded-xl bg-white border border-slate-200 animate-pulse" />
-        <div className="grid grid-cols-2 xl:grid-cols-4 gap-4">
-          {[0, 1, 2, 3].map((i) => (
-            <div
-              key={i}
-              className="h-28 rounded-xl bg-white border border-slate-200 animate-pulse"
-            />
-          ))}
-        </div>
-        <div className="grid grid-cols-12 gap-4">
-          <div className="col-span-12 xl:col-span-8 h-96 rounded-xl bg-white border border-slate-200 animate-pulse" />
-          <div className="col-span-12 xl:col-span-4 h-96 rounded-xl bg-white border border-slate-200 animate-pulse" />
-        </div>
-      </div>
-    </div>
-  );
-}
 
 const VIEW_TITLES: Record<DashboardView, string> = {
   dashboard: "Dashboard",
@@ -68,16 +48,6 @@ const VIEW_SUBTITLES: Record<DashboardView, string> = {
   expenses: "Money spent on career growth.",
   settings: "Account and board overview.",
 };
-
-function formatDate(iso: string): string {
-  const d = new Date(iso);
-  if (Number.isNaN(d.getTime())) return iso;
-  return d.toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" });
-}
-
-function toTitle(s: string): string {
-  return s.charAt(0).toUpperCase() + s.slice(1);
-}
 
 export default function Home() {
   const [applications, setApplications] = useState<JobApplication[]>([]);
@@ -159,7 +129,13 @@ export default function Home() {
   }, [applications, query]);
 
   const statusCounts = useMemo(() => {
-    const counts = { wishlist: 0, applied: 0, interview: 0, offered: 0, rejected: 0 } as Record<JobStatus, number>;
+    const counts = {
+      wishlist: 0,
+      applied: 0,
+      interview: 0,
+      offered: 0,
+      rejected: 0,
+    } as Record<JobStatus, number>;
     for (const app of searchFiltered) counts[app.status] += 1;
     return counts;
   }, [searchFiltered]);
@@ -167,7 +143,7 @@ export default function Home() {
   const expiringCount = useMemo(
     () =>
       searchFiltered.filter(
-        (a) => isExpiringSoon(a.deadline, 7) && !['offered', 'rejected'].includes(a.status)
+        (a) => isExpiringSoon(a.deadline, 7) && !["offered", "rejected"].includes(a.status)
       ).length,
     [searchFiltered]
   );
@@ -179,7 +155,7 @@ export default function Home() {
         : statusFilter === "expiring"
           ? searchFiltered.filter(
               (a) =>
-                isExpiringSoon(a.deadline, 7) && !['offered', 'rejected'].includes(a.status)
+                isExpiringSoon(a.deadline, 7) && !["offered", "rejected"].includes(a.status)
             )
           : searchFiltered.filter((a) => a.status === statusFilter);
     if (sort === "oldest") {
@@ -196,35 +172,26 @@ export default function Home() {
     ? applications.find((a) => a.id === selectedId) ?? null
     : null;
 
-  const interviewApps = filtered.filter((a) => a.status === "interview");
+  const interviewApps = useMemo(
+    () => upcomingInterviews(applications, applications.length),
+    [applications]
+  );
 
+  // The bell reflects every scheduled interview, independent of board filters.
   const notifications = useMemo(
     () =>
-      [...interviewApps]
-        .sort((a, b) => {
-          if (a.interview_date && b.interview_date) {
-            return a.interview_date.localeCompare(b.interview_date);
-          }
-          if (a.interview_date) return -1;
-          if (b.interview_date) return 1;
-          return b.updated_at.localeCompare(a.updated_at);
-        })
-        .slice(0, 5)
-        .map((a) => ({
-          id: a.id,
-          title: `${a.position_title} · ${a.company_name}`,
-          subtitle: a.interview_date
-            ? new Date(a.interview_date).toLocaleString("en-US", {
-                month: "short",
-                day: "numeric",
-                hour: "2-digit",
-                minute: "2-digit",
-              })
-            : "No date set",
-        })),
-    [interviewApps]
+      upcomingInterviews(applications).map((a) => ({
+        id: a.id,
+        title: `${a.position_title} · ${a.company_name}`,
+        subtitle: a.interview_date ? formatDateTime(a.interview_date) : "No date set",
+      })),
+    [applications]
   );
-  const letterApps = filtered.filter((a) => a.ai_cover_letter);
+
+  const letterApps = useMemo(
+    () => applications.filter((a) => a.ai_cover_letter),
+    [applications]
+  );
 
   function toggleSidebar() {
     const desktop = window.innerWidth >= 1024;
@@ -262,19 +229,19 @@ export default function Home() {
         return;
       }
 
-        const { data, error: insertError } = await supabase
-          .from("job_applications")
-          .insert({
-            user_id: currentUser.id,
-            company_name: input.company_name,
-            position_title: input.position_title,
-            status: input.status,
-            job_description: input.job_description,
-            ai_cover_letter: input.ai_cover_letter,
-            deadline: input.deadline,
-          })
-          .select()
-          .single();
+      const { data, error: insertError } = await supabase
+        .from("job_applications")
+        .insert({
+          user_id: currentUser.id,
+          company_name: input.company_name,
+          position_title: input.position_title,
+          status: input.status,
+          job_description: input.job_description,
+          ai_cover_letter: input.ai_cover_letter,
+          deadline: input.deadline,
+        })
+        .select()
+        .single();
 
       if (insertError) throw insertError;
       setApplications((prev) => [data as JobApplication, ...prev]);
@@ -305,9 +272,7 @@ export default function Home() {
   async function handleStatusChange(id: string, status: JobStatus) {
     const previous = applications;
     setDndError(null);
-    setApplications((prev) =>
-      prev.map((app) => (app.id === id ? { ...app, status } : app))
-    );
+    setApplications((prev) => prev.map((app) => (app.id === id ? { ...app, status } : app)));
 
     const { error: updateError } = await supabase
       .from("job_applications")
@@ -386,10 +351,7 @@ export default function Home() {
     setDetailError(null);
     setApplications((prev) => prev.filter((app) => app.id !== id));
 
-    const { error: deleteError } = await supabase
-      .from("job_applications")
-      .delete()
-      .eq("id", id);
+    const { error: deleteError } = await supabase.from("job_applications").delete().eq("id", id);
 
     setDetailSaving(false);
     if (deleteError) {
@@ -405,9 +367,9 @@ export default function Home() {
   if (error) {
     return (
       <main className="w-full min-h-screen flex items-center justify-center bg-slate-50 p-8">
-        <div className="text-center rounded-2xl bg-white border border-slate-200 shadow-xl p-8 max-w-md">
+        <div className="text-center rounded-2xl bg-white border border-slate-200 shadow-lg p-8 max-w-md">
           <p className="text-xl font-semibold text-slate-900 mb-2">Something went wrong</p>
-          <p className="text-sm text-rose-600 mb-6">{error}</p>
+          <p className="text-sm text-rose-700 mb-6">{error}</p>
           <Button variant="dark" onClick={() => window.location.reload()}>
             Retry
           </Button>
@@ -417,6 +379,35 @@ export default function Home() {
   }
 
   const showFilter = view === "dashboard" || view === "applications" || view === "cover-letters";
+
+  const subtitleCount =
+    view === "dashboard" || view === "applications"
+      ? `${filtered.length} of ${applications.length} applications`
+      : view === "interviews"
+        ? `${interviewApps.length} scheduled`
+        : view === "cover-letters"
+          ? `${letterApps.length} saved`
+          : null;
+
+  const board =
+    filtered.length === 0 ? (
+      <EmptyState
+        title={applications.length > 0 ? "No matches" : "No applications yet"}
+        hint={
+          applications.length > 0
+            ? "Try a different search or filter."
+            : "Add your first job to start tracking."
+        }
+        showAdd={applications.length === 0}
+        onAdd={handleAddJob}
+      />
+    ) : (
+      <KanbanPreview
+        applications={filtered}
+        onStatusChange={handleStatusChange}
+        onSelectJob={handleSelectJob}
+      />
+    );
 
   return (
     <div className="flex min-h-screen bg-slate-50 overflow-x-clip">
@@ -458,20 +449,21 @@ export default function Home() {
               {VIEW_TITLES[view]}
             </h1>
             <p className="tnum text-sm text-slate-500 mt-1">
-              {VIEW_SUBTITLES[view]} · {filtered.length} of {applications.length} applications
+              {VIEW_SUBTITLES[view]}
+              {subtitleCount ? ` · ${subtitleCount}` : ""}
             </p>
           </div>
 
           {dndError && (
             <div
               role="alert"
-              className="rounded-xl bg-rose-50 border border-rose-200 p-4 shadow-sm flex flex-wrap items-center justify-between gap-2"
+              className="rounded-xl bg-rose-50 border border-rose-200 p-4 flex flex-wrap items-center justify-between gap-2"
             >
-              <p className="text-sm font-medium text-rose-600">{dndError}</p>
+              <p className="text-sm font-medium text-rose-700">{dndError}</p>
               <button
                 type="button"
                 onClick={() => setDndError(null)}
-                className="text-sm font-medium text-slate-500 underline hover:text-slate-900"
+                className="tap text-sm font-medium text-slate-600 underline hover:text-slate-900"
               >
                 Dismiss
               </button>
@@ -481,17 +473,17 @@ export default function Home() {
           {migrationWarning && (
             <div
               role="alert"
-              className="rounded-xl bg-amber-50 border border-amber-200 p-4 shadow-sm flex flex-wrap items-center justify-between gap-2"
+              className="rounded-xl bg-amber-50 border border-amber-200 p-4 flex flex-wrap items-center justify-between gap-2"
             >
               <p className="text-sm font-medium text-amber-800">
-                Interview date not saved — missing column. Run this once in Supabase SQL Editor:
-                ALTER TABLE public.job_applications ADD COLUMN IF NOT EXISTS interview_date
-                TIMESTAMPTZ NULL;
+                Interview date not saved because the column is missing. Run this in the Supabase
+                SQL editor: ALTER TABLE public.job_applications ADD COLUMN IF NOT EXISTS
+                interview_date TIMESTAMPTZ NULL;
               </p>
               <button
                 type="button"
                 onClick={() => setMigrationWarning(false)}
-                className="text-sm font-medium text-slate-500 underline hover:text-slate-900"
+                className="tap text-sm font-medium text-slate-600 underline hover:text-slate-900"
               >
                 Dismiss
               </button>
@@ -513,7 +505,7 @@ export default function Home() {
           {view === "dashboard" && (
             <div className="grid grid-cols-12 gap-4">
               <div className="col-span-12">
-                <StatsGrid applications={filtered} />
+                <StatsGrid applications={applications} total={applications.length} />
               </div>
               <div className="col-span-12">
                 <Analytics applications={filtered} />
@@ -522,138 +514,34 @@ export default function Home() {
                 <LinksWidget userId={userId} />
               </div>
               <div id="kanban-board" className="col-span-12 xl:col-span-8 scroll-mt-24">
-                {filtered.length === 0 ? (
-                  <EmptyState
-                    title={applications.length > 0 ? "No matches" : "No applications yet"}
-                    hint={
-                      applications.length > 0
-                        ? "Try a different search or filter."
-                        : "Add your first job to start tracking."
-                    }
-                    showAdd={applications.length === 0}
-                    onAdd={handleAddJob}
-                  />
-                ) : (
-                  <KanbanPreview
-                    applications={filtered}
-                    onStatusChange={handleStatusChange}
-                    onSelectJob={handleSelectJob}
-                  />
-                )}
+                {board}
               </div>
               <div className="col-span-12 xl:col-span-4">
-                <InterviewsCard applications={filtered} onSelectJob={handleSelectJob} />
+                <InterviewsCard applications={applications} onSelectJob={handleSelectJob} />
               </div>
             </div>
           )}
 
           {view === "applications" && (
-            <div className="grid grid-cols-12 gap-4">
-              <div id="kanban-board" className="col-span-12 scroll-mt-24">
-                {filtered.length === 0 ? (
-                  <EmptyState
-                    title={applications.length > 0 ? "No matches" : "No applications yet"}
-                    hint={
-                      applications.length > 0
-                        ? "Try a different search or filter."
-                        : "Add your first job to start tracking."
-                    }
-                    showAdd={applications.length === 0}
-                    onAdd={handleAddJob}
-                  />
-                ) : (
-                  <KanbanPreview
-                    applications={filtered}
-                    onStatusChange={handleStatusChange}
-                    onSelectJob={handleSelectJob}
-                  />
-                )}
-              </div>
+            <div id="kanban-board" className="scroll-mt-24">
+              {board}
             </div>
           )}
 
           {view === "interviews" && (
-            <div className="space-y-3">
-              {interviewApps.length === 0 ? (
-                <EmptyState
-                  title="No interviews"
-                  hint="Move a card to the Interview column to track it here."
-                  showAdd={false}
-                  onAdd={handleAddJob}
-                />
-              ) : (
-                interviewApps.map((app) => (
-                  <button
-                    key={app.id}
-                    type="button"
-                    onClick={() => handleSelectJob(app)}
-                    className="w-full text-left bg-white rounded-xl border border-slate-200 shadow-sm p-4 hover:shadow-md hover:border-slate-300 active:scale-[0.99] transition-all duration-200 ease-in-out"
-                  >
-                    <div className="flex flex-wrap items-center justify-between gap-2">
-                      <h3 className="font-semibold text-slate-900">{app.position_title}</h3>
-                      <div className="flex items-center gap-1.5">
-                        {app.deadline && (
-                          <span
-                            className={`tnum text-xs font-semibold px-2 py-0.5 rounded-full ${
-                              deadlineUrgency(app.deadline) === 'danger'
-                                ? 'bg-rose-50 text-rose-700'
-                                : deadlineUrgency(app.deadline) === 'warning'
-                                  ? 'bg-amber-50 text-amber-700'
-                                  : 'bg-slate-100 text-slate-600'
-                            }`}
-                          >
-                            {formatRelativeDeadline(app.deadline)}
-                          </span>
-                        )}
-                        <span className="tnum text-xs font-semibold px-2 py-0.5 rounded-full bg-indigo-50 text-indigo-700">
-                          {formatDate(app.updated_at)}
-                        </span>
-                      </div>
-                    </div>
-                    <p className="text-sm text-slate-500 mt-1">{app.company_name}</p>
-                    {app.job_description && (
-                      <p className="text-xs text-slate-500 mt-2 line-clamp-2 leading-relaxed">{app.job_description}</p>
-                    )}
-                  </button>
-                ))
-              )}
-            </div>
+            <InterviewsView
+              interviews={interviewApps}
+              onAdd={handleAddJob}
+              onSelect={handleSelectJob}
+            />
           )}
 
           {view === "cover-letters" && (
-            <div className="space-y-3">
-              {letterApps.length === 0 ? (
-                <EmptyState
-                  title="No cover letters"
-                  hint="Generate one with AI from the Add Job modal."
-                  showAdd={false}
-                  onAdd={handleAddJob}
-                />
-              ) : (
-                letterApps.map((app) => (
-                  <Card key={app.id} hoverable className="p-4">
-                    <div className="flex flex-wrap items-center justify-between gap-2 mb-2">
-                      <h3 className="font-semibold text-slate-900 text-sm">
-                        {app.position_title} · {app.company_name}
-                      </h3>
-                      <span className="text-xs font-semibold px-2 py-0.5 rounded-full bg-indigo-50 text-indigo-700">
-                        {toTitle(app.status)}
-                      </span>
-                    </div>
-                    <p className="text-sm text-slate-600 whitespace-pre-wrap leading-relaxed">
-                      {app.ai_cover_letter}
-                    </p>
-                    <button
-                      type="button"
-                      onClick={() => handleSelectJob(app)}
-                      className="mt-2 text-xs font-semibold text-indigo-600 hover:text-indigo-700"
-                    >
-                      Open details →
-                    </button>
-                  </Card>
-                ))
-              )}
-            </div>
+            <CoverLettersView
+              applications={applications}
+              onAdd={handleAddJob}
+              onSelect={handleSelectJob}
+            />
           )}
 
           {view === "polls" && (
@@ -668,42 +556,13 @@ export default function Home() {
           {view === "expenses" && <ExpensesView userId={userId} />}
 
           {view === "settings" && (
-            <div className="grid grid-cols-12 gap-4">
-              <Card className="col-span-12 md:col-span-6 p-6">
-                <h2 className="text-base font-semibold text-slate-900 mb-3">Account</h2>
-                <p className="text-sm text-slate-900 break-all">{userEmail ?? "Guest"}</p>
-                <p className="tnum text-sm text-slate-500 mt-2">
-                  {applications.length} application{applications.length === 1 ? "" : "s"} tracked
-                </p>
-                <div className="mt-4">
-                  <Button variant="dark" onClick={handleLogout}>
-                    Log out
-                  </Button>
-                </div>
-              </Card>
-              <Card className="col-span-12 md:col-span-6 p-6">
-                <h2 className="text-base font-semibold text-slate-900 mb-3">Board summary</h2>
-                <div className="flex flex-wrap gap-2">
-                  {(Object.keys(statusCounts) as JobStatus[]).map((s) => (
-                    <span
-                      key={s}
-                      className="tnum text-xs font-semibold px-2 py-0.5 rounded-full bg-slate-100 text-slate-600"
-                    >
-                      {toTitle(s)} · {statusCounts[s]}
-                    </span>
-                  ))}
-                </div>
-              </Card>
-              <div className="col-span-12">
-                <DevApiSection />
-              </div>
-              <div className="col-span-12">
-                <ResumeManager userId={userId} />
-              </div>
-              <div className="col-span-12">
-                <ClipperSetupCard userId={userId} />
-              </div>
-            </div>
+            <SettingsView
+              userEmail={userEmail}
+              userId={userId}
+              applications={applications}
+              statusCounts={statusCounts}
+              onLogout={handleLogout}
+            />
           )}
         </main>
       </div>
@@ -744,61 +603,6 @@ export default function Home() {
             />
           ) : null;
         })()}
-    </div>
-  );
-}
-
-function ClipperSetupCard({ userId }: { userId: string | null }) {
-  const [copied, setCopied] = useState(false);
-
-  function handleCopy() {
-    if (!userId) return;
-    navigator.clipboard.writeText(userId).then(() => {
-      setCopied(true);
-      setTimeout(() => setCopied(false), 1500);
-    });
-  }
-
-  return (
-    <div className="bg-white rounded-xl border border-slate-200 shadow-sm p-6">
-      <h2 className="text-base font-semibold text-slate-900 mb-1">
-        Clipper Setup
-      </h2>
-      <p className="text-xs text-slate-500 mb-3">
-        Paste this User ID once into the Huntern Chrome Extension popup to connect it.
-      </p>
-      <div className="flex flex-wrap items-center gap-2">
-        <code className="tnum flex-1 min-w-52 text-xs bg-slate-100 border border-slate-200 rounded-lg px-3 py-2 text-slate-700 break-all">
-          {userId ?? "—"}
-        </code>
-        <Button variant="secondary" onClick={handleCopy} disabled={!userId}>
-          {copied ? "Copied!" : "Copy ID"}
-        </Button>
-      </div>
-    </div>
-  );
-}
-
-function EmptyState({
-  title,
-  hint,
-  showAdd,
-  onAdd,
-}: {
-  title: string;
-  hint: string;
-  showAdd: boolean;
-  onAdd: () => void;
-}) {
-  return (
-    <div className="rounded-xl bg-white border border-slate-200 shadow-sm p-8 text-center h-full">
-      <p className="text-lg font-semibold text-slate-900 mb-1">{title}</p>
-      <p className="text-sm text-slate-500 mb-4">{hint}</p>
-      {showAdd && (
-        <Button variant="primary" onClick={onAdd}>
-          + Add job
-        </Button>
-      )}
     </div>
   );
 }

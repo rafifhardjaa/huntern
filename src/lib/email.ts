@@ -3,14 +3,14 @@ import { formatDeadlineDate } from '@/lib/date-utils';
 
 // Design tokens from ARD/DESIGN.md so the email matches the app.
 const BRAND = {
-  primary: '#4F46E5',
-  primaryDark: '#4338CA',
-  background: '#F9FAFB',
+  primary: '#0F766E',
+  primaryDark: '#0B5F59',
+  background: '#F7F6F2',
   surface: '#FFFFFF',
-  textPrimary: '#111827',
-  textSecondary: '#6B7280',
-  border: '#E5E7EB',
-  danger: '#E11D48',
+  textPrimary: '#191815',
+  textSecondary: '#6B665C',
+  border: '#E2DFD6',
+  danger: '#BE123C',
   dangerBg: '#FFF1F2',
 } as const;
 
@@ -41,7 +41,7 @@ function urgencyCopy(daysLeft: number): { badge: string; accent: string; badgeBg
   if (daysLeft === 1) {
     return { badge: 'Due tomorrow', accent: BRAND.danger, badgeBg: BRAND.dangerBg };
   }
-  return { badge: `Due in ${daysLeft} days`, accent: BRAND.primary, badgeBg: '#EEF2FF' };
+  return { badge: `Due in ${daysLeft} days`, accent: BRAND.primary, badgeBg: '#EAF7F3' };
 }
 
 function shell(content: string): string {
@@ -71,7 +71,7 @@ function shell(content: string): string {
           <tr>
             <td style="padding:20px 32px;border-top:1px solid ${BRAND.border};">
               <p style="margin:0;font-size:11px;line-height:1.6;color:${BRAND.textSecondary};">
-                Sent because you set a deadline on this application. Manage reminders in Huntern &rarr; Settings.
+                Sent because you set a deadline on this application. Edit the application in Huntern to change or remove it.
               </p>
             </td>
           </tr>
@@ -83,7 +83,7 @@ function shell(content: string): string {
 </html>`;
 }
 
-function jobRow(job: ReminderJob, accent: string, badgeBg: string): string {
+function jobRow(job: ReminderJob): string {
   const urgency = urgencyCopy(job.daysLeft);
   return `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="border:1px solid ${BRAND.border};border-radius:12px;margin:0 0 12px 0;">
     <tr>
@@ -95,7 +95,7 @@ function jobRow(job: ReminderJob, accent: string, badgeBg: string): string {
           ${escapeHtml(job.company_name)}
         </p>
         <p style="margin:12px 0 0;">
-          <span style="display:inline-block;background:${badgeBg};color:${accent};font-size:12px;font-weight:600;padding:4px 10px;border-radius:999px;">
+          <span style="display:inline-block;background:${urgency.badgeBg};color:${urgency.accent};font-size:12px;font-weight:600;padding:4px 10px;border-radius:999px;">
             ${escapeHtml(urgency.badge)} &middot; ${escapeHtml(formatDeadlineDate(job.deadline))}
           </span>
         </p>
@@ -111,8 +111,8 @@ export function buildDeadlineEmail(jobs: ReminderJob[], recipientName?: string |
 
   const subject =
     soonest <= 1
-      ? `⏰ ${jobs.length} application${jobs.length === 1 ? '' : 's'} closing soon`
-      : `⏰ ${jobs.length} application${jobs.length === 1 ? '' : 's'} due in ${soonest} days`;
+      ? `${jobs.length} application${jobs.length === 1 ? '' : 's'} closing soon`
+      : `${jobs.length} application${jobs.length === 1 ? '' : 's'} due in ${soonest} days`;
 
   const html = shell(`
     <p style="margin:0 0 4px;font-size:20px;font-weight:700;letter-spacing:-0.01em;line-height:1.3;">
@@ -123,7 +123,7 @@ export function buildDeadlineEmail(jobs: ReminderJob[], recipientName?: string |
         jobs.length === 1 ? ' is' : 's are'
       } coming up. Grab your saved resume bullets and cover letter so you are not writing from scratch at the last minute.
     </p>
-    ${jobs.map((job) => jobRow(job, tone.accent, tone.badgeBg)).join('')}
+    ${jobs.map((job) => jobRow(job)).join('')}
     <table role="presentation" cellpadding="0" cellspacing="0" style="margin:24px 0 0 0;">
       <tr>
         <td style="border-radius:12px;background:${tone.accent};">

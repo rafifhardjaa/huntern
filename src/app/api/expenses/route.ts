@@ -1,4 +1,5 @@
 import { supabaseAdmin } from "@/lib/supabase-admin";
+import { getSessionUser, unauthorized } from "@/lib/api-auth";
 
 export const EXPENSE_CATEGORIES = [
   "subscriptions",
@@ -8,25 +9,26 @@ export const EXPENSE_CATEGORIES = [
   "other",
 ] as const;
 
-// GET /api/expenses?user_id=... -> expense rows, newest first
-export async function GET(request: Request) {
-  const { searchParams } = new URL(request.url);
-  const user_id = searchParams.get("user_id");
-  if (!user_id) return Response.json({ error: "user_id required" }, { status: 400 });
+// GET /api/expenses -> expense rows, newest first
+export async function GET() {
+  const user = await getSessionUser();
+  if (!user) return unauthorized();
 
   const { data, error } = await supabaseAdmin
     .from("expenses")
     .select("id, title, amount_cents, category, spent_on, created_at")
-    .eq("user_id", user_id)
+    .eq("user_id", user.id)
     .order("spent_on", { ascending: false });
   if (error) return Response.json({ error: error.message }, { status: 500 });
   return Response.json(data ?? []);
 }
 
-// POST /api/expenses { user_id, title, amount (in major units, e.g. 12.50), category, spent_on }
+// POST /api/expenses { title, amount (major units, e.g. 12.50), category, spent_on }
 export async function POST(request: Request) {
+  const user = await getSessionUser();
+  if (!user) return unauthorized();
+
   let body: {
-    user_id?: string;
     title?: string;
     amount?: number;
     category?: string;
@@ -38,7 +40,6 @@ export async function POST(request: Request) {
     return Response.json({ error: "Invalid JSON body" }, { status: 400 });
   }
 
-  if (!body.user_id) return Response.json({ error: "user_id required" }, { status: 400 });
   if (!body.title?.trim()) return Response.json({ error: "Title required" }, { status: 400 });
   const amount = Number(body.amount);
   if (!Number.isFinite(amount) || amount <= 0) {
@@ -56,7 +57,7 @@ export async function POST(request: Request) {
   const { data, error } = await supabaseAdmin
     .from("expenses")
     .insert({
-      user_id: body.user_id,
+      user_id: user.id,
       title: body.title.trim(),
       amount_cents: Math.round(amount * 100),
       category,
@@ -69,18 +70,20 @@ export async function POST(request: Request) {
   return Response.json(data, { status: 201 });
 }
 
-// DELETE /api/expenses?id=...&user_id=...
+// DELETE /api/expenses?id=...
 export async function DELETE(request: Request) {
+  const user = await getSessionUser();
+  if (!user) return unauthorized();
+
   const { searchParams } = new URL(request.url);
   const id = searchParams.get("id");
-  const user_id = searchParams.get("user_id");
-  if (!id || !user_id) return Response.json({ error: "id and user_id required" }, { status: 400 });
+  if (!id) return Response.json({ error: "id required" }, { status: 400 });
 
   const { error } = await supabaseAdmin
     .from("expenses")
     .delete()
     .eq("id", id)
-    .eq("user_id", user_id);
+    .eq("user_id", user.id);
   if (error) return Response.json({ error: error.message }, { status: 500 });
   return Response.json({ success: true });
 }

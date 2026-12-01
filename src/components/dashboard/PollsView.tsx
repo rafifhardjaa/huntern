@@ -3,6 +3,10 @@
 import { useEffect, useState } from "react";
 import { supabase } from "@/lib/supabase";
 import type { JobApplication } from "@/types/database";
+import { ConfirmButton } from "@/components/ui/ConfirmButton";
+import { Button } from "@/components/ui/Button";
+import { inputClass } from "@/components/ui/field";
+import { useApiResource } from "@/lib/use-api-resource";
 
 interface PollOption {
   id: string;
@@ -18,9 +22,6 @@ interface Poll {
   poll_options: PollOption[];
 }
 
-const inputClass =
-  "rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500";
-
 export function PollsView({
   userId,
   offeredJobs,
@@ -28,41 +29,16 @@ export function PollsView({
   userId: string | null;
   offeredJobs: JobApplication[];
 }) {
-  const [polls, setPolls] = useState<Poll[]>([]);
+  const { data: polls, setData: setPolls, loading, error, setError } = useApiResource<Poll[]>(
+    userId ? "/api/polls" : null,
+    (json) => json as Poll[],
+    [],
+    "polls"
+  );
   const [title, setTitle] = useState("");
   const [selected, setSelected] = useState<string[]>([]);
-  const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
-  const [error, setError] = useState<string | null>(null);
   const [copied, setCopied] = useState<string | null>(null);
-
-  useEffect(() => {
-    let cancelled = false;
-
-    async function fetchPolls() {
-      if (!userId) {
-        setLoading(false);
-        return;
-      }
-      try {
-        setLoading(true);
-        const res = await fetch(`/api/polls?user_id=${userId}`);
-        const data = await res.json();
-        if (!res.ok) throw new Error(data.error ?? "Failed to load polls");
-        if (!cancelled) setPolls(data);
-      } catch (err) {
-        if (!cancelled) setError(err instanceof Error ? err.message : "Failed to load polls");
-      } finally {
-        if (!cancelled) setLoading(false);
-      }
-    }
-
-    fetchPolls();
-
-    return () => {
-      cancelled = true;
-    };
-  }, [userId]);
 
   // Live vote updates on owner's screen
   useEffect(() => {
@@ -88,7 +64,7 @@ export function PollsView({
     return () => {
       supabase.removeChannel(channel);
     };
-  }, [polls.length]);
+  }, [polls.length, setPolls]);
 
   function toggleJob(id: string) {
     setSelected((prev) => (prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]));
@@ -97,6 +73,14 @@ export function PollsView({
   async function handleCreate(e: React.FormEvent) {
     e.preventDefault();
     if (!userId) return;
+    if (!title.trim()) {
+      setError("Add a question for voters first");
+      return;
+    }
+    if (selected.length < 2) {
+      setError("Pick at least two offers to compare");
+      return;
+    }
     setSaving(true);
     setError(null);
     try {
@@ -110,11 +94,11 @@ export function PollsView({
       const res = await fetch("/api/polls", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ user_id: userId, title, options }),
+        body: JSON.stringify({ title, options }),
       });
-      const data = await res.json();
-      if (!res.ok) throw new Error(data.error ?? "Failed to create poll");
-      setPolls((prev) => [data, ...prev]);
+      const json = await res.json();
+      if (!res.ok) throw new Error(json.error ?? "Failed to create poll");
+      setPolls((prev) => [json as Poll, ...prev]);
       setTitle("");
       setSelected([]);
     } catch (err) {
@@ -125,28 +109,33 @@ export function PollsView({
   }
 
   async function handleDelete(id: string) {
-    if (!userId) return;
-    const res = await fetch(`/api/polls?id=${id}&user_id=${userId}`, { method: "DELETE" });
-    if (res.ok) setPolls((prev) => prev.filter((p) => p.id !== id));
+    try {
+      const res = await fetch(`/api/polls?id=${id}`, { method: "DELETE" });
+      if (!res.ok) {
+        const json = await res.json().catch(() => ({}));
+        throw new Error(json.error ?? "Failed to delete poll");
+      }
+      setPolls((prev) => prev.filter((p) => p.id !== id));
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Failed to delete poll");
+    }
   }
 
   function handleCopy(id: string) {
-    navigator.clipboard.writeText(`${window.location.origin}/poll/${id}`).then(() => {
-      setCopied(id);
-      setTimeout(() => setCopied(null), 1500);
-    });
+    navigator.clipboard
+      .writeText(`${window.location.origin}/poll/${id}`)
+      .then(() => {
+        setCopied(id);
+        setTimeout(() => setCopied(null), 1500);
+      })
+      .catch(() => setError("Could not copy to the clipboard"));
   }
 
   return (
     <div className="space-y-4">
-      <section
-        aria-label="Create offer poll"
-        className="bg-white rounded-xl border border-slate-200 shadow-sm"
-      >
+      <section aria-label="Create offer poll" className="bg-white rounded-xl border border-slate-200">
         <header className="px-4 py-3 border-b border-slate-100">
-          <h2 className="text-base font-semibold text-slate-900">
-            Compare offers — new poll
-          </h2>
+          <h2 className="text-base font-semibold text-slate-900">Compare offers: new poll</h2>
         </header>
         <form onSubmit={handleCreate} className="p-4 space-y-4">
           <div>
@@ -155,6 +144,7 @@ export function PollsView({
             </label>
             <input
               id="poll-title"
+              name="poll-title"
               type="text"
               value={title}
               onChange={(e) => setTitle(e.target.value)}
@@ -164,11 +154,11 @@ export function PollsView({
           </div>
           <fieldset>
             <legend className="text-sm font-semibold text-slate-700 mb-1">
-              Pick offers (min 2)
+              Pick offers (at least 2)
             </legend>
             {offeredJobs.length === 0 ? (
               <p className="text-xs text-slate-500 border border-dashed border-slate-300 rounded-lg p-4 text-center bg-slate-50">
-                No offered jobs yet — move cards to Offered first.
+                No offered jobs yet. Move cards to Offered first.
               </p>
             ) : (
               <div className="space-y-2">
@@ -196,53 +186,48 @@ export function PollsView({
             )}
           </fieldset>
           {error && (
-            <p role="alert" className="text-xs font-medium text-rose-600 rounded-lg bg-rose-50 border border-rose-200 p-2">
+            <p role="alert" className="text-xs font-medium text-rose-700 rounded-lg bg-rose-50 border border-rose-200 p-2">
               {error}
             </p>
           )}
-          <button
-            type="submit"
-            disabled={saving}
-            className="w-full bg-indigo-600 text-white text-sm font-semibold rounded-lg py-2 px-4 shadow-sm hover:bg-indigo-700 active:scale-[0.98] transition disabled:opacity-50"
-          >
+          <Button type="submit" disabled={saving} className="w-full">
             {saving ? "Creating..." : "Create poll and get share link"}
-          </button>
+          </Button>
         </form>
       </section>
 
       {loading ? (
         <p className="text-xs font-medium text-slate-500 animate-pulse">Loading polls...</p>
+      ) : polls.length === 0 ? (
+        <p className="text-xs text-slate-500 border border-dashed border-slate-300 rounded-lg p-4 text-center bg-white">
+          No polls yet. Create one above to compare offers with friends.
+        </p>
       ) : (
         polls.map((poll) => {
           const total = poll.poll_options.reduce((s, o) => s + o.votes, 0);
           return (
-            <article
-              key={poll.id}
-              className="bg-white rounded-xl border border-slate-200 shadow-sm"
-            >
+            <article key={poll.id} className="bg-white rounded-xl border border-slate-200">
               <header className="flex flex-wrap items-center justify-between gap-2 px-4 py-3 border-b border-slate-100">
-                <h3 className="font-semibold text-slate-900">{poll.title}</h3>
+                <h2 className="font-semibold text-slate-900">{poll.title}</h2>
                 <div className="flex gap-2">
                   <button
                     type="button"
                     onClick={() => handleCopy(poll.id)}
-                    className="text-xs font-semibold px-2.5 py-1 rounded-lg bg-indigo-50 text-indigo-700 hover:bg-indigo-100 transition-colors"
+                    className="tap text-xs font-semibold px-2.5 py-1 rounded-lg bg-indigo-50 text-indigo-700 hover:bg-indigo-100 transition-colors"
                   >
                     {copied === poll.id ? "Copied!" : "Copy link"}
                   </button>
-                  <button
-                    type="button"
-                    onClick={() => handleDelete(poll.id)}
-                    aria-label={`Delete poll ${poll.title}`}
-                    className="text-xs font-semibold px-2.5 py-1 rounded-lg text-rose-600 hover:bg-rose-50 transition-colors"
-                  >
-                    ✕
-                  </button>
+                  <ConfirmButton
+                    onConfirm={() => handleDelete(poll.id)}
+                    label="Delete"
+                    confirmLabel="Confirm?"
+                    className="tap text-xs font-semibold px-2.5 py-1 rounded-lg text-rose-700 hover:bg-rose-50 transition-colors"
+                  />
                 </div>
               </header>
               <div className="p-4 space-y-2">
                 <p className="tnum text-xs text-slate-500">
-                  /poll/{poll.id.slice(0, 8)}… · {total} votes · live
+                  /poll/{poll.id.slice(0, 8)}... · {total} votes · live
                 </p>
                 {poll.poll_options.map((opt) => {
                   const pct = total === 0 ? 0 : Math.round((opt.votes / total) * 100);
@@ -256,7 +241,7 @@ export function PollsView({
                       </div>
                       <div className="h-2 rounded-full bg-slate-100 overflow-hidden">
                         <div
-                          className="h-full bg-indigo-500 rounded-full transition-all"
+                          className="h-full bg-indigo-500 rounded-full transition-all motion-reduce:transition-none"
                           style={{ width: `${pct}%` }}
                         />
                       </div>

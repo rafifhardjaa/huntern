@@ -1,61 +1,36 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useRef, useState } from "react";
 import type { UserResume } from "@/types/database";
 import { parseResumeFile } from "@/lib/document-parser";
 import { Button } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
-
-const inputClass =
-  "w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500";
+import { ConfirmButton } from "@/components/ui/ConfirmButton";
+import { inputClass } from "@/components/ui/field";
+import { useApiResource } from "@/lib/use-api-resource";
 
 export function ResumeManager({ userId }: { userId: string | null }) {
-  const [resumes, setResumes] = useState<UserResume[]>([]);
+  const {
+    data: resumes,
+    setData: setResumes,
+    loading,
+    error,
+    setError,
+    reload,
+  } = useApiResource<UserResume[]>(
+    userId ? "/api/resumes" : null,
+    (json) => json as UserResume[],
+    [],
+    "resumes"
+  );
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [title, setTitle] = useState("");
   const [content, setContent] = useState("");
-  const [loading, setLoading] = useState(() => Boolean(userId));
   const [saving, setSaving] = useState(false);
-  const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [parseWarning, setParseWarning] = useState<string | null>(null);
   const [parsing, setParsing] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
-
-  useEffect(() => {
-    if (!userId) return;
-    let cancelled = false;
-
-    async function fetchResumes() {
-      try {
-        setLoading(true);
-        const res = await fetch(`/api/resumes?user_id=${userId}`);
-        const data = await res.json();
-        if (!res.ok) throw new Error(data.error ?? "Failed to load resumes");
-        if (!cancelled) setResumes(data ?? []);
-      } catch (err) {
-        if (!cancelled) {
-          setError(err instanceof Error ? err.message : "Failed to load resumes");
-        }
-      } finally {
-        if (!cancelled) setLoading(false);
-      }
-    }
-
-    void fetchResumes();
-
-    return () => {
-      cancelled = true;
-    };
-  }, [userId]);
-
-  async function reload() {
-    if (!userId) return;
-    const res = await fetch(`/api/resumes?user_id=${userId}`);
-    const data = await res.json();
-    if (!res.ok) throw new Error(data.error ?? "Failed to load resumes");
-    setResumes(data ?? []);
-  }
 
   function resetForm() {
     setSelectedId(null);
@@ -109,7 +84,6 @@ export function ResumeManager({ userId }: { userId: string | null }) {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          user_id: userId,
           id: selectedId ?? undefined,
           title: title.trim() || "My Resume",
           content: content.trim(),
@@ -131,10 +105,11 @@ export function ResumeManager({ userId }: { userId: string | null }) {
     if (!userId) return;
     setError(null);
     try {
-      const res = await fetch(`/api/resumes?id=${id}&user_id=${userId}`);
+      const res = await fetch(`/api/resumes?id=${id}`, { method: "DELETE" });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error ?? "Failed to delete resume");
       if (selectedId === id) resetForm();
+      setResumes((prev) => prev.filter((r) => r.id !== id));
       setNotice("Resume deleted");
       await reload();
     } catch (err) {
@@ -152,7 +127,6 @@ export function ResumeManager({ userId }: { userId: string | null }) {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          user_id: userId,
           id,
           title: target.title,
           content: target.content,
@@ -183,49 +157,52 @@ export function ResumeManager({ userId }: { userId: string | null }) {
         you never paste bullets twice.
       </p>
 
-      {!loading && resumes.length > 0 && (
-        <ul className="mb-4 space-y-2">
-          {resumes.map((resume) => (
-            <li
-              key={resume.id}
-              className="flex flex-wrap items-center gap-2 rounded-lg border border-slate-200 bg-slate-50 p-3"
-            >
-              <div className="min-w-0 flex-1">
-                <p className="text-sm font-semibold text-slate-900 truncate">{resume.title}</p>
-                <p className="tnum text-xs text-slate-500">
-                  {resume.content.length.toLocaleString()} characters
-                </p>
-              </div>
-              {resume.is_default ? (
-                <span className="tnum text-xs font-semibold px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700">
-                  Default
-                </span>
-              ) : (
+      {loading ? (
+        <p className="text-xs font-medium text-slate-500 animate-pulse mb-4">Loading resumes...</p>
+      ) : (
+        resumes.length > 0 && (
+          <ul className="mb-4 space-y-2">
+            {resumes.map((resume) => (
+              <li
+                key={resume.id}
+                className="flex flex-wrap items-center gap-2 rounded-lg border border-slate-200 bg-slate-50 p-3"
+              >
+                <div className="min-w-0 flex-1">
+                  <p className="text-sm font-semibold text-slate-900 truncate">{resume.title}</p>
+                  <p className="tnum text-xs text-slate-500">
+                    {resume.content.length.toLocaleString()} characters
+                  </p>
+                </div>
+                {resume.is_default ? (
+                  <span className="tnum text-xs font-semibold px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700">
+                    Default
+                  </span>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() => handleMakeDefault(resume.id)}
+                    className="tap text-xs font-semibold text-indigo-700 hover:text-indigo-800"
+                  >
+                    Make default
+                  </button>
+                )}
                 <button
                   type="button"
-                  onClick={() => handleMakeDefault(resume.id)}
-                  className="text-xs font-semibold text-indigo-600 hover:text-indigo-700"
+                  onClick={() => startEdit(resume)}
+                  className="tap text-xs font-semibold text-slate-600 hover:text-slate-900"
                 >
-                  Make default
+                  Edit
                 </button>
-              )}
-              <button
-                type="button"
-                onClick={() => startEdit(resume)}
-                className="text-xs font-semibold text-slate-600 hover:text-slate-900"
-              >
-                Edit
-              </button>
-              <button
-                type="button"
-                onClick={() => handleDelete(resume.id)}
-                className="text-xs font-semibold text-rose-600 hover:text-rose-700"
-              >
-                Delete
-              </button>
-            </li>
-          ))}
-        </ul>
+                <ConfirmButton
+                  onConfirm={() => handleDelete(resume.id)}
+                  label="Delete"
+                  confirmLabel="Confirm?"
+                  className="tap text-xs font-semibold text-rose-700 hover:text-rose-800"
+                />
+              </li>
+            ))}
+          </ul>
+        )
       )}
 
       <div className="rounded-xl border border-slate-200 p-4 space-y-3">
@@ -237,7 +214,7 @@ export function ResumeManager({ userId }: { userId: string | null }) {
             <button
               type="button"
               onClick={resetForm}
-              className="text-xs font-semibold text-slate-500 hover:text-slate-900"
+              className="tap text-xs font-semibold text-slate-500 hover:text-slate-900"
             >
               Cancel
             </button>
@@ -250,6 +227,7 @@ export function ResumeManager({ userId }: { userId: string | null }) {
           </label>
           <input
             id="resume-title"
+            name="resume-title"
             type="text"
             value={title}
             onChange={(e) => setTitle(e.target.value)}
@@ -293,15 +271,17 @@ export function ResumeManager({ userId }: { userId: string | null }) {
         </div>
 
         {parsing && <p className="text-xs font-medium text-slate-500">Reading file...</p>}
-        {parseWarning && (
-          <p className="text-xs font-medium text-amber-700">{parseWarning}</p>
-        )}
+        {parseWarning && <p className="text-xs font-medium text-amber-700">{parseWarning}</p>}
         {error && (
-          <p role="alert" className="text-xs font-medium text-rose-600">
+          <p role="alert" className="text-xs font-medium text-rose-700">
             {error}
           </p>
         )}
-        {notice && <p className="text-xs font-medium text-emerald-700">{notice}</p>}
+        {notice && (
+          <p role="status" className="text-xs font-medium text-emerald-700">
+            {notice}
+          </p>
+        )}
 
         <div className="flex flex-wrap gap-2">
           <Button onClick={handleSave} disabled={saving || parsing || !userId}>

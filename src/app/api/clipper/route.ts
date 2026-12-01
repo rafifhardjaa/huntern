@@ -1,6 +1,7 @@
 import { supabaseAdmin } from "@/lib/supabase-admin";
+import { verifyClipperToken } from "@/lib/clipper-token";
 
-// CORS headers so the Chrome extension can POST from any origin during dev.
+// CORS headers so the Chrome extension can POST from any origin.
 const CORS_HEADERS = {
   "Access-Control-Allow-Origin": "*",
   "Access-Control-Allow-Methods": "POST, OPTIONS",
@@ -9,10 +10,6 @@ const CORS_HEADERS = {
 
 export async function OPTIONS() {
   return new Response(null, { status: 204, headers: CORS_HEADERS });
-}
-
-function isUuid(value: string): boolean {
-  return /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(value);
 }
 
 // Job pages usually title themselves "<Position> at <Company> · <Board>".
@@ -43,7 +40,7 @@ function guessTitleFromTitle(pageTitle: string): string {
   return splitJobTitle(pageTitle).position;
 }
 
-// POST /api/clipper { rawText, user_id, page_url? }
+// POST /api/clipper { rawText, token, page_url?, page_title? }
 // Parses raw job-board text with Gemini and saves it as a wishlist application.
 export async function POST(request: Request) {
   if (!process.env.GEMINI_API_KEY) {
@@ -53,7 +50,7 @@ export async function POST(request: Request) {
     );
   }
 
-  let body: { rawText?: string; user_id?: string; page_url?: string; page_title?: string };
+  let body: { rawText?: string; token?: string; page_url?: string; page_title?: string };
   try {
     body = await request.json();
   } catch {
@@ -68,10 +65,10 @@ export async function POST(request: Request) {
     );
   }
 
-  const user_id = body.user_id?.trim() ?? "";
-  if (!isUuid(user_id)) {
+  const user_id = verifyClipperToken(body.token?.trim() ?? "");
+  if (!user_id) {
     return Response.json(
-      { error: "Valid user_id required (copy it from Settings → Clipper Setup)" },
+      { error: "Valid clipper token required (copy it from Settings, Clipper Setup)" },
       { status: 401, headers: CORS_HEADERS }
     );
   }
@@ -79,7 +76,7 @@ export async function POST(request: Request) {
   try {
     const { data: userData, error: userError } = await supabaseAdmin.auth.admin.getUserById(user_id);
     if (userError || !userData?.user) {
-      return Response.json({ error: "Unknown user_id" }, { status: 401, headers: CORS_HEADERS });
+      return Response.json({ error: "Unknown account" }, { status: 401, headers: CORS_HEADERS });
     }
 
     const { extractJobInput } = await import("@/lib/gemini");

@@ -2,6 +2,9 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { supabase } from "@/lib/supabase";
+import { formatDate } from "@/lib/date-utils";
+import { ConfirmButton } from "@/components/ui/ConfirmButton";
+import { Button } from "@/components/ui/Button";
 
 interface DocRow {
   id: string;
@@ -13,17 +16,20 @@ interface DocRow {
 }
 
 const PAGE_SIZE = 8;
+const MAX_FILE_BYTES = 10 * 1024 * 1024;
+const ALLOWED_TYPES = [
+  "application/pdf",
+  "image/png",
+  "image/jpeg",
+  "application/msword",
+  "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+  "text/plain",
+];
 
 function formatSize(bytes: number): string {
   if (bytes < 1024) return `${bytes} B`;
   if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
   return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
-}
-
-function formatDate(iso: string): string {
-  const d = new Date(iso);
-  if (Number.isNaN(d.getTime())) return iso;
-  return d.toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" });
 }
 
 export function DocumentsView({ userId }: { userId: string | null }) {
@@ -80,6 +86,16 @@ export function DocumentsView({ userId }: { userId: string | null }) {
   async function handleUpload(e: React.ChangeEvent<HTMLInputElement>) {
     const file = e.target.files?.[0];
     if (!file || !userId) return;
+    if (file.size > MAX_FILE_BYTES) {
+      setError("That file is larger than 10 MB. Compress it or split it first.");
+      if (fileRef.current) fileRef.current.value = "";
+      return;
+    }
+    if (file.type && !ALLOWED_TYPES.includes(file.type)) {
+      setError("Upload a PDF, Word document, text file, or image.");
+      if (fileRef.current) fileRef.current.value = "";
+      return;
+    }
     setUploading(true);
     setError(null);
     try {
@@ -155,42 +171,37 @@ export function DocumentsView({ userId }: { userId: string | null }) {
     <div className="space-y-4">
       <section
         aria-label="Upload document"
-        className="bg-white rounded-xl border border-slate-200 shadow-sm p-4 flex flex-wrap items-center gap-2"
+        className="bg-white rounded-xl border border-slate-200 p-4 flex flex-wrap items-center gap-2"
       >
         <input
           ref={fileRef}
           type="file"
+          accept=".pdf,.doc,.docx,.txt,.png,.jpg,.jpeg"
           onChange={handleUpload}
-          aria-label="Choose file to upload"
-          className="tnum flex-1 min-w-52 text-xs text-slate-600 file:mr-2 file:rounded-lg file:border file:border-slate-200 file:bg-slate-50 file:px-3 file:py-1.5 file:text-xs file:font-semibold file:text-slate-700 hover:file:bg-slate-100"
-        />
-        <button
-          type="button"
           disabled={uploading}
-          onClick={() => fileRef.current?.click()}
-          className="bg-indigo-600 text-white text-sm font-semibold rounded-lg py-2 px-4 shadow-sm hover:bg-indigo-700 active:scale-[0.98] transition disabled:opacity-50"
-        >
-          {uploading ? "Uploading..." : "Upload"}
-        </button>
-        <button
+          aria-label="Choose file to upload"
+          className="tnum flex-1 min-w-52 text-xs text-slate-600 file:mr-2 file:rounded-lg file:border file:border-slate-200 file:bg-slate-50 file:px-3 file:py-2.5 file:text-xs file:font-semibold file:text-slate-700 hover:file:bg-slate-100 disabled:opacity-50"
+        />
+        {uploading && <p className="text-xs font-medium text-slate-500">Uploading...</p>}
+        <Button
           type="button"
+          variant="secondary"
           onClick={handleExportCsv}
           disabled={filtered.length === 0}
-          className="bg-white text-slate-700 text-sm font-semibold rounded-lg py-2 px-4 border border-slate-200 shadow-sm hover:bg-slate-50 active:scale-[0.98] transition disabled:opacity-50"
         >
           Export CSV
-        </button>
+        </Button>
       </section>
 
       {error && (
-        <p role="alert" className="text-xs font-medium text-rose-600 rounded-xl bg-rose-50 border border-rose-200 p-4 shadow-sm">
+        <p role="alert" className="text-xs font-medium text-rose-700 rounded-xl bg-rose-50 border border-rose-200 p-4">
           {error}
         </p>
       )}
 
       <section
         aria-label="Documents table"
-        className="bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden"
+        className="bg-white rounded-xl border border-slate-200 overflow-hidden"
       >
         <div className="p-4 border-b border-slate-100">
           <label htmlFor="doc-search" className="sr-only">Search documents</label>
@@ -203,7 +214,7 @@ export function DocumentsView({ userId }: { userId: string | null }) {
               setPage(0);
             }}
             placeholder="Search files..."
-            className="w-full max-w-xl rounded-lg bg-slate-100 border border-transparent px-3 py-2 text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none focus:bg-white focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500"
+            className="w-full max-w-xl rounded-lg bg-slate-100 border border-transparent px-3 py-2 text-sm text-slate-900 placeholder:text-slate-500 focus:outline-none focus:bg-white focus:ring-2 focus:ring-indigo-600 focus:border-indigo-600"
           />
         </div>
 
@@ -228,7 +239,7 @@ export function DocumentsView({ userId }: { userId: string | null }) {
               ) : pageRows.length === 0 ? (
                 <tr>
                   <td colSpan={5} className="px-3 py-6 text-xs text-slate-500 text-center">
-                    No documents found — upload transcripts, ID cards, or certificates.
+                    No documents found. Upload transcripts, ID cards, or certificates.
                   </td>
                 </tr>
               ) : (
@@ -238,7 +249,7 @@ export function DocumentsView({ userId }: { userId: string | null }) {
                       {doc.file_name}
                     </td>
                     <td className="tnum text-xs text-slate-500 px-3 py-2.5">
-                      {doc.mime_type ?? "—"}
+                      {doc.mime_type ?? "Unknown"}
                     </td>
                     <td className="tnum text-xs text-slate-500 px-3 py-2.5 whitespace-nowrap">
                       {formatSize(doc.file_size)}
@@ -250,18 +261,16 @@ export function DocumentsView({ userId }: { userId: string | null }) {
                       <button
                         type="button"
                         onClick={() => handleDownload(doc)}
-                        className="text-xs font-semibold px-2.5 py-1 rounded-md text-indigo-700 hover:bg-indigo-50 transition-colors mr-1"
+                        className="tap text-xs font-semibold px-2.5 py-1 rounded-md text-indigo-700 hover:bg-indigo-50 transition-colors mr-1"
                       >
                         Download
                       </button>
-                      <button
-                        type="button"
-                        onClick={() => handleDelete(doc)}
-                        aria-label={`Delete ${doc.file_name}`}
-                        className="text-xs font-semibold px-2.5 py-1 rounded-md text-rose-600 hover:bg-rose-50 transition-colors"
-                      >
-                        ✕
-                      </button>
+                      <ConfirmButton
+                        onConfirm={() => handleDelete(doc)}
+                        label="Delete"
+                        confirmLabel="Confirm?"
+                        className="tap text-xs font-semibold px-2.5 py-1 rounded-md text-rose-700 hover:bg-rose-50 transition-colors"
+                      />
                     </td>
                   </tr>
                 ))
@@ -279,17 +288,17 @@ export function DocumentsView({ userId }: { userId: string | null }) {
               type="button"
               disabled={safePage === 0}
               onClick={() => setPage((p) => Math.max(0, p - 1))}
-              className="text-xs font-semibold px-3 py-1.5 rounded-lg border border-slate-200 text-slate-600 hover:bg-slate-50 disabled:opacity-40 transition-colors"
+              className="tap text-xs font-semibold px-3 py-2 rounded-lg border border-slate-200 text-slate-600 hover:bg-slate-50 disabled:opacity-40 transition-colors"
             >
-              ← Prev
+              Previous
             </button>
             <button
               type="button"
               disabled={safePage >= pageCount - 1}
               onClick={() => setPage((p) => Math.min(pageCount - 1, p + 1))}
-              className="text-xs font-semibold px-3 py-1.5 rounded-lg border border-slate-200 text-slate-600 hover:bg-slate-50 disabled:opacity-40 transition-colors"
+              className="tap text-xs font-semibold px-3 py-2 rounded-lg border border-slate-200 text-slate-600 hover:bg-slate-50 disabled:opacity-40 transition-colors"
             >
-              Next →
+              Next
             </button>
           </div>
         </div>

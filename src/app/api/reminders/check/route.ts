@@ -2,8 +2,8 @@ import { supabaseAdmin } from '@/lib/supabase-admin';
 import { daysUntil } from '@/lib/date-utils';
 import { sendDeadlineEmail, type ReminderJob } from '@/lib/email';
 
-// Cron runs daily; remind on days that are multiples of 3 plus the final day.
-const REMINDER_STEPS = [3, 1];
+// Cron runs daily; remind 3 days out, 1 day out, and on the final day.
+const REMINDER_STEPS = [3, 1, 0];
 
 interface CandidateRow {
   id: string;

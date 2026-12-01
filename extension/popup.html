@@ -7,7 +7,7 @@
     body {
       width: 320px;
       font-family: "Inter", -apple-system, "Segoe UI", sans-serif;
-      background: #F9FAFB;
+      background: #F7F6F2;
       color: #111827;
       padding: 16px;
     }
@@ -30,10 +30,10 @@
       color: #111827;
       margin-bottom: 12px;
     }
-    input:focus { outline: 2px solid #4F46E5; outline-offset: 1px; border-color: #4F46E5; }
+    input:focus { outline: 2px solid #0F766E; outline-offset: 1px; border-color: #0F766E; }
     button.primary {
       width: 100%;
-      background: #4F46E5;
+      background: #0F766E;
       color: #FFFFFF;
       border: none;
       border-radius: 8px;
@@ -44,11 +44,11 @@
       box-shadow: 0 1px 2px rgba(17, 24, 39, 0.08);
       transition: background 0.15s ease, transform 0.1s ease;
     }
-    button.primary:hover:not(:disabled) { background: #4338CA; }
+    button.primary:hover:not(:disabled) { background: #0B5F59; }
     button.primary:active:not(:disabled) { transform: scale(0.98); }
     button.primary:disabled { opacity: 0.75; cursor: wait; }
     button.primary.loading {
-      background-image: linear-gradient(90deg, #4F46E5 0%, #818CF8 50%, #4F46E5 100%);
+      background-image: linear-gradient(90deg, #0F766E 0%, #3FAE99 50%, #0F766E 100%);
       background-size: 200% 100%;
       animation: shimmer 1.4s ease-in-out infinite;
     }
@@ -63,7 +63,7 @@
       width: 100%;
       background: none;
       border: none;
-      color: #4F46E5;
+      color: #0F766E;
       font-size: 12px;
       font-weight: 500;
       margin-top: 8px;
@@ -90,10 +90,10 @@
     <p class="sub">Save this posting to your tracker.</p>
 
     <div id="setup-view">
-      <label for="user-id">User ID</label>
-      <input id="user-id" type="text" placeholder="Paste from Settings → Clipper Setup" />
+      <label for="clipper-token">Clipper token</label>
+      <input id="clipper-token" type="text" placeholder="Paste from Settings, Clipper Setup" />
       <button id="save-id" class="primary" type="button">Connect</button>
-      <p class="hint">Find your ID in Huntern under <code>Settings → Clipper Setup</code>. Stored only in this browser.</p>
+      <p class="hint">Find your token in Huntern under <code>Settings, Clipper Setup</code>. Stored only in this browser.</p>
     </div>
 
     <div id="clip-view" class="hidden">

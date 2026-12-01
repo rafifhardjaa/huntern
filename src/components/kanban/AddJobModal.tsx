@@ -1,8 +1,12 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useState } from "react";
 import type { JobStatus } from "@/types/database";
 import { JOB_STATUSES } from "@/types/database";
+import { Modal } from "@/components/ui/Modal";
+import { Button } from "@/components/ui/Button";
+import { errorClass, inputClass, labelClass } from "@/components/ui/field";
+import { toTitle } from "@/lib/date-utils";
 
 export interface NewJobInput {
   company_name: string;
@@ -21,14 +25,7 @@ interface AddJobModalProps {
   onSubmit: (input: NewJobInput) => void;
 }
 
-const inputClass =
-  "w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500";
-
-const labelClass =
-  "block text-sm font-semibold text-slate-700 mb-1";
-
-const aiButtonClass =
-  "mt-2 w-full text-sm font-semibold rounded-lg py-2 px-4 border transition disabled:opacity-50 active:scale-[0.98]";
+const aiButtonClass = "mt-2 w-full";
 
 export function AddJobModal({ open, saving, serverError, onClose, onSubmit }: AddJobModalProps) {
   const [company, setCompany] = useState("");
@@ -44,19 +41,6 @@ export function AddJobModal({ open, saving, serverError, onClose, onSubmit }: Ad
   const [extractError, setExtractError] = useState<string | null>(null);
   const [extracted, setExtracted] = useState(false);
   const [errors, setErrors] = useState<{ company?: string; position?: string }>({});
-  const firstFieldRef = useRef<HTMLInputElement>(null);
-
-  useEffect(() => {
-    const t = setTimeout(() => firstFieldRef.current?.focus(), 0);
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") onClose();
-    };
-    window.addEventListener("keydown", onKey);
-    return () => {
-      clearTimeout(t);
-      window.removeEventListener("keydown", onKey);
-    };
-  }, [onClose]);
 
   if (!open) return null;
 
@@ -137,207 +121,185 @@ export function AddJobModal({ open, saving, serverError, onClose, onSubmit }: Ad
   }
 
   return (
-    <div
-      role="dialog"
-      aria-modal="true"
-      aria-label="Add job application"
-      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/40"
-      onMouseDown={(e) => {
-        if (e.target === e.currentTarget) onClose();
-      }}
+    <Modal
+      title="Add job"
+      ariaLabel="Add job application"
+      onClose={onClose}
+      initialFocus="#add-job-company"
     >
-      <div className="w-full max-w-lg max-h-[90vh] flex flex-col bg-white rounded-2xl shadow-xl">
-        <header className="shrink-0 flex items-center justify-between px-6 py-4 border-b border-slate-100">
-          <h2 className="text-lg font-semibold text-slate-900">Add job</h2>
-          <button
-            type="button"
-            onClick={onClose}
-            aria-label="Close dialog"
-            className="rounded-lg px-2 py-1 text-sm font-semibold text-slate-500 hover:bg-slate-100 hover:text-slate-900 transition-colors"
-          >
-            ✕
-          </button>
-        </header>
-
-        <form onSubmit={handleSubmit} noValidate className="flex flex-col flex-1 min-h-0">
-          <div className="flex-1 min-h-0 overflow-y-auto px-6 py-4 space-y-4">
-            <div className="rounded-xl bg-indigo-50/60 border border-indigo-100 p-3/10">
-              <label htmlFor="add-job-quickpaste" className={labelClass}>
-                Quick paste
-              </label>
-              <p className="text-xs text-slate-500 mb-2">
-                Dump raw text from LinkedIn or Jobstreet — AI fills the fields below.
-              </p>
-              <textarea
-                id="add-job-quickpaste"
-                value={quickPaste}
-                onChange={(e) => {
-                  setQuickPaste(e.target.value);
-                  setExtracted(false);
-                }}
-                placeholder="Paste raw job posting text here..."
-                rows={3}
-                className={`${inputClass} resize-y`}
-              />
-              <button
-                type="button"
-                onClick={handleExtract}
-                disabled={extracting || saving}
-                className={`${aiButtonClass} bg-slate-900 text-white border-transparent shadow-sm hover:bg-slate-100`}
-              >
-                {extracting ? "Extracting..." : extracted ? "Extracted — review below" : "Smart extract"}
-              </button>
-              {extractError && (
-                <p role="alert" className="mt-1 text-xs font-medium text-rose-600">
-                  {extractError}
-                </p>
-              )}
-            </div>
-
-            <div>
-              <label htmlFor="add-job-company" className={labelClass}>
-                Company <span className="text-rose-500">*</span>
-              </label>
-              <input
-                id="add-job-company"
-                ref={firstFieldRef}
-                type="text"
-                value={company}
-                onChange={(e) => setCompany(e.target.value)}
-                placeholder="Acme Corp"
-                className={inputClass}
-              />
-              {errors.company && (
-                <p role="alert" className="mt-1 text-xs font-medium text-rose-600">
-                  {errors.company}
-                </p>
-              )}
-            </div>
-
-            <div>
-              <label htmlFor="add-job-position" className={labelClass}>
-                Position <span className="text-rose-500">*</span>
-              </label>
-              <input
-                id="add-job-position"
-                type="text"
-                value={position}
-                onChange={(e) => setPosition(e.target.value)}
-                placeholder="Frontend intern"
-                className={inputClass}
-              />
-              {errors.position && (
-                <p role="alert" className="mt-1 text-xs font-medium text-rose-600">
-                  {errors.position}
-                </p>
-              )}
-            </div>
-
-            <div>
-              <label htmlFor="add-job-status" className={labelClass}>
-                Status
-              </label>
-              <select
-                id="add-job-status"
-                value={status}
-                onChange={(e) => setStatus(e.target.value as JobStatus)}
-                className={inputClass}
-              >
-                {JOB_STATUSES.map((s) => (
-                  <option key={s} value={s}>
-                    {s.charAt(0).toUpperCase() + s.slice(1)}
-                  </option>
-                ))}
-              </select>
-            </div>
-
-            <div>
-              <label htmlFor="add-job-deadline" className={labelClass}>
-                Application deadline
-              </label>
-              <input
-                id="add-job-deadline"
-                type="datetime-local"
-                value={deadline}
-                onChange={(e) => setDeadline(e.target.value)}
-                className={inputClass}
-              />
-              <p className="text-xs text-slate-500 mt-1">
-                Optional. We email you 3 days and 1 day before it closes.
-              </p>
-            </div>
-
-            <div>
-              <label htmlFor="add-job-description" className={labelClass}>
-                Job description
-              </label>
-              <textarea
-                id="add-job-description"
-                value={description}
-                onChange={(e) => setDescription(e.target.value)}
-                placeholder="Paste the job posting here..."
-                rows={4}
-                className={`${inputClass} resize-y leading-relaxed`}
-              />
-              <button
-                type="button"
-                onClick={handleGenerate}
-                disabled={generating || saving}
-                className={`${aiButtonClass} bg-indigo-50 text-indigo-700 border-indigo-100 hover:bg-indigo-100`}
-              >
-                {generating ? "Generating..." : "Generate cover letter with AI"}
-              </button>
-              {aiError && (
-                <p role="alert" className="mt-1 text-xs font-medium text-rose-600">
-                  {aiError}
-                </p>
-              )}
-            </div>
-
-            {coverLetter && (
-              <div className="rounded-xl bg-slate-50 border border-slate-200 p-3">
-                <div className="flex items-center justify-between mb-1">
-                  <p className="text-sm font-semibold text-slate-900">AI cover letter</p>
-                  <button
-                    type="button"
-                    onClick={() => setCoverLetter(null)}
-                    className="text-xs font-medium text-slate-500 underline hover:text-slate-900"
-                  >
-                    Discard
-                  </button>
-                </div>
-                <p className="text-sm text-slate-600 whitespace-pre-wrap leading-relaxed max-h-40 overflow-y-auto">
-                  {coverLetter}
-                </p>
-              </div>
-            )}
-
-            {serverError && (
-              <div role="alert" className="rounded-lg bg-rose-50 border border-rose-200 p-2 text-xs font-medium text-rose-600">
-                {serverError}
-              </div>
-            )}
-          </div>
-
-          <div className="shrink-0 flex flex-wrap gap-2 px-6 py-4 border-t border-slate-100 bg-white rounded-b-2xl">
-            <button
-              type="submit"
-              disabled={saving}
-              className="flex-1 min-w-32 bg-indigo-600 text-white text-sm font-semibold rounded-lg py-2 px-4 shadow-sm hover:bg-indigo-700 active:scale-[0.98] transition disabled:opacity-50"
-            >
-              {saving ? "Saving..." : "Save job"}
-            </button>
-            <button
+      <form onSubmit={handleSubmit} noValidate className="flex flex-col flex-1 min-h-0">
+        <div className="flex-1 min-h-0 overflow-y-auto px-6 py-4 space-y-4">
+          <div className="rounded-xl bg-indigo-50/60 border border-indigo-100 p-3">
+            <label htmlFor="add-job-quickpaste" className={labelClass}>
+              Quick paste
+            </label>
+            <p className="text-xs text-slate-500 mb-2">
+              Dump raw text from LinkedIn or Jobstreet. AI fills the fields below.
+            </p>
+            <textarea
+              id="add-job-quickpaste"
+              value={quickPaste}
+              onChange={(e) => {
+                setQuickPaste(e.target.value);
+                setExtracted(false);
+              }}
+              placeholder="Paste raw job posting text here..."
+              rows={3}
+              className={`${inputClass} resize-y`}
+            />
+            <Button
               type="button"
-              onClick={onClose}
-              disabled={saving}
-              className="flex-1 min-w-32 bg-white text-slate-700 text-sm font-semibold rounded-lg py-2 px-4 border border-slate-200 shadow-sm hover:bg-slate-50 active:scale-[0.98] transition disabled:opacity-50"
+              variant="dark"
+              onClick={handleExtract}
+              disabled={extracting || saving}
+              className={aiButtonClass}
             >
-              Cancel
-            </button>
+              {extracting ? "Extracting..." : extracted ? "Extracted, review below" : "Smart extract"}
+            </Button>
+            {extractError && (
+              <p role="alert" className={errorClass}>
+                {extractError}
+              </p>
+            )}
           </div>
-        </form>
-      </div>
-    </div>
+
+          <div>
+            <label htmlFor="add-job-company" className={labelClass}>
+              Company <span className="text-rose-600">*</span>
+            </label>
+            <input
+              id="add-job-company"
+              name="company"
+              type="text"
+              autoComplete="organization"
+              value={company}
+              onChange={(e) => setCompany(e.target.value)}
+              placeholder="Acme Corp"
+              className={inputClass}
+            />
+            {errors.company && (
+              <p role="alert" className={errorClass}>
+                {errors.company}
+              </p>
+            )}
+          </div>
+
+          <div>
+            <label htmlFor="add-job-position" className={labelClass}>
+              Position <span className="text-rose-600">*</span>
+            </label>
+            <input
+              id="add-job-position"
+              name="position"
+              type="text"
+              value={position}
+              onChange={(e) => setPosition(e.target.value)}
+              placeholder="Frontend intern"
+              className={inputClass}
+            />
+            {errors.position && (
+              <p role="alert" className={errorClass}>
+                {errors.position}
+              </p>
+            )}
+          </div>
+
+          <div>
+            <label htmlFor="add-job-status" className={labelClass}>
+              Status
+            </label>
+            <select
+              id="add-job-status"
+              value={status}
+              onChange={(e) => setStatus(e.target.value as JobStatus)}
+              className={inputClass}
+            >
+              {JOB_STATUSES.map((s) => (
+                <option key={s} value={s}>
+                  {toTitle(s)}
+                </option>
+              ))}
+            </select>
+          </div>
+
+          <div>
+            <label htmlFor="add-job-deadline" className={labelClass}>
+              Application deadline
+            </label>
+            <input
+              id="add-job-deadline"
+              type="datetime-local"
+              value={deadline}
+              onChange={(e) => setDeadline(e.target.value)}
+              className={`tnum ${inputClass}`}
+            />
+            <p className="text-xs text-slate-500 mt-1">
+              Optional. We email you 3 days before, 1 day before, and on the day it closes.
+            </p>
+          </div>
+
+          <div>
+            <label htmlFor="add-job-description" className={labelClass}>
+              Job description
+            </label>
+            <textarea
+              id="add-job-description"
+              value={description}
+              onChange={(e) => setDescription(e.target.value)}
+              placeholder="Paste the job posting here..."
+              rows={4}
+              className={`${inputClass} resize-y leading-relaxed`}
+            />
+            <Button
+              type="button"
+              variant="subtle"
+              onClick={handleGenerate}
+              disabled={generating || saving}
+              className={aiButtonClass}
+            >
+              {generating ? "Generating..." : "Generate cover letter with AI"}
+            </Button>
+            {aiError && (
+              <p role="alert" className={errorClass}>
+                {aiError}
+              </p>
+            )}
+          </div>
+
+          {coverLetter && (
+            <div className="rounded-xl bg-slate-50 border border-slate-200 p-3">
+              <div className="flex items-center justify-between mb-1">
+                <p className="text-sm font-semibold text-slate-900">AI cover letter</p>
+                <button
+                  type="button"
+                  onClick={() => setCoverLetter(null)}
+                  className="tap text-xs font-medium text-slate-600 underline hover:text-slate-900"
+                >
+                  Discard
+                </button>
+              </div>
+              <p className="text-sm text-slate-600 whitespace-pre-wrap leading-relaxed max-h-40 overflow-y-auto">
+                {coverLetter}
+              </p>
+            </div>
+          )}
+
+          {serverError && (
+            <div role="alert" className="rounded-lg bg-rose-50 border border-rose-200 p-2 text-xs font-medium text-rose-700">
+              {serverError}
+            </div>
+          )}
+        </div>
+
+        <div className="shrink-0 flex flex-wrap gap-2 px-6 py-4 border-t border-slate-100">
+          <Button type="submit" disabled={saving} className="flex-1 min-w-32">
+            {saving ? "Saving..." : "Save job"}
+          </Button>
+          <Button type="button" variant="secondary" onClick={onClose} disabled={saving} className="flex-1 min-w-32">
+            Cancel
+          </Button>
+        </div>
+      </form>
+    </Modal>
   );
 }

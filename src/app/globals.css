@@ -1,33 +1,176 @@
 @import "tailwindcss";
 
-@theme inline {
-  --color-primary: #4F46E5;
-  --color-background: #F9FAFB;
-  --color-surface: #FFFFFF;
-  --color-text-primary: #111827;
-  --color-text-secondary: #6B7280;
-  --color-border: #E5E7EB;
-  --font-sans: "Inter", ui-sans-serif, system-ui, sans-serif;
+@custom-variant dark (&:where(.dark, .dark *));
+
+@theme {
+  /* Warm ink neutral scale. Utility names stay "slate" so existing markup keeps
+     working; the values are Huntern's, not the framework default. */
+  --color-slate-50: #f7f6f2;
+  --color-slate-100: #efede7;
+  --color-slate-200: #e2dfd6;
+  --color-slate-300: #d2cec2;
+  --color-slate-400: #7c776c;
+  --color-slate-500: #6b665c;
+  --color-slate-600: #55514a;
+  --color-slate-700: #403d37;
+  --color-slate-800: #2a2824;
+  --color-slate-900: #191815;
+  --color-slate-950: #101010;
+
+  /* Moss teal accent, aliased onto the indigo utilities used across the app. */
+  --color-indigo-50: #eaf7f3;
+  --color-indigo-100: #d3efe7;
+  --color-indigo-200: #a9dfd1;
+  --color-indigo-300: #74c8b6;
+  --color-indigo-400: #3fae99;
+  --color-indigo-500: #159382;
+  --color-indigo-600: #0f766e;
+  --color-indigo-700: #0b5f59;
+  --color-indigo-800: #0a4c47;
+  --color-indigo-900: #093d39;
+
+  --color-background: #f7f6f2;
+  --color-surface: #ffffff;
+  --color-text-primary: #191815;
+  --color-text-secondary: #6b665c;
+  --color-border: #e2dfd6;
+
+  --font-sans: var(--font-body), ui-sans-serif, system-ui, sans-serif;
+  --font-display: var(--font-heading), Georgia, "Times New Roman", serif;
+
+  /* Elevation is a signal, not a default. */
+  --shadow-sm: 0 1px 1px rgb(20 24 28 / 0.04);
+  --shadow-md: 0 2px 6px rgb(20 24 28 / 0.06);
+  --shadow-lg: 0 10px 24px rgb(20 24 28 / 0.1);
+  --shadow-xl: 0 18px 44px rgb(20 24 28 / 0.16);
 }
 
 body {
-  background: #F9FAFB;
-  color: #111827;
+  background: var(--color-slate-50);
+  color: var(--color-slate-900);
   font-family: var(--font-sans);
 }
 
-h1, h2, h3, h4, h5, h6 {
+h1 {
+  font-family: var(--font-display);
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  color: var(--color-slate-900);
+}
+
+h2, h3, h4, h5, h6 {
   font-family: var(--font-sans);
   font-weight: 700;
   letter-spacing: -0.01em;
-  color: #111827;
+  color: var(--color-slate-900);
 }
 
 :focus-visible {
-  outline: 2px solid #4F46E5;
+  outline: 2px solid var(--color-indigo-600);
   outline-offset: 2px;
 }
 
 .tnum {
   font-variant-numeric: tabular-nums;
+}
+
+/* Tailwind v4 drops the pointer cursor from buttons. Restore it where a
+   control is genuinely actionable. */
+button:not(:disabled),
+[role="button"],
+summary,
+label[for],
+select {
+  cursor: pointer;
+}
+
+button:disabled,
+[aria-disabled="true"] {
+  cursor: not-allowed;
+}
+
+a,
+button,
+[role="button"],
+input,
+select,
+textarea {
+  touch-action: manipulation;
+}
+
+/* Expands a small control's hit area to 44px without changing its visual size. */
+.tap {
+  position: relative;
+}
+
+.tap::after {
+  content: "";
+  position: absolute;
+  inset: -6px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+/* Dark theme: invert the same tokens. */
+.dark {
+  color-scheme: dark;
+  --color-slate-50: #0e1113;
+  --color-slate-100: #171b1e;
+  --color-slate-200: #262c31;
+  --color-slate-300: #353d44;
+  --color-slate-400: #8b949d;
+  --color-slate-500: #a6aeb6;
+  --color-slate-600: #c1c8cf;
+  --color-slate-700: #d5dbe0;
+  --color-slate-800: #e5eaee;
+  --color-slate-900: #f1f4f7;
+  --color-slate-950: #0a0c0e;
+  --color-indigo-50: #10241f;
+  --color-indigo-100: #163128;
+  --color-indigo-200: #1c4237;
+}
+
+html {
+  color-scheme: light;
+}
+
+.dark body {
+  background: #0e1113;
+  color: #f1f4f7;
+}
+
+.dark .bg-white {
+  background-color: #14181c;
+}
+
+.dark .bg-white\/90 {
+  background-color: rgb(20 24 28 / 0.9);
+}
+
+/* Dark buttons: invert so they stay legible on a dark page. */
+.dark .bg-slate-900 {
+  background-color: #e8edf1;
+  color: #14181c;
+}
+
+.dark .bg-slate-800 {
+  background-color: #dbe2e8;
+}
+
+/* Code panes keep their own dark surface in both themes. */
+.dark .bg-slate-950 {
+  color: #dbe4ea;
+}
+
+.dark .bg-slate-950 * {
+  color: inherit;
 }

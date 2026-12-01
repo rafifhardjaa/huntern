@@ -1,24 +1,26 @@
 import { supabaseAdmin } from "@/lib/supabase-admin";
+import { getSessionUser, unauthorized } from "@/lib/api-auth";
 
-// GET /api/polls?user_id=... -> polls with options + vote totals
-export async function GET(request: Request) {
-  const { searchParams } = new URL(request.url);
-  const user_id = searchParams.get("user_id");
-  if (!user_id) return Response.json({ error: "user_id required" }, { status: 400 });
+// GET /api/polls -> polls with options + vote totals
+export async function GET() {
+  const user = await getSessionUser();
+  if (!user) return unauthorized();
 
   const { data: polls, error } = await supabaseAdmin
     .from("offer_polls")
     .select("id, title, created_at, poll_options(id, label, votes, job_application_id)")
-    .eq("user_id", user_id)
+    .eq("user_id", user.id)
     .order("created_at", { ascending: false });
   if (error) return Response.json({ error: error.message }, { status: 500 });
   return Response.json(polls ?? []);
 }
 
-// POST /api/polls { user_id, title, options: [{ job_application_id, label }] }
+// POST /api/polls { title, options: [{ job_application_id, label }] }
 export async function POST(request: Request) {
+  const user = await getSessionUser();
+  if (!user) return unauthorized();
+
   let body: {
-    user_id?: string;
     title?: string;
     options?: { job_application_id?: string; label?: string }[];
   };
@@ -28,7 +30,6 @@ export async function POST(request: Request) {
     return Response.json({ error: "Invalid JSON body" }, { status: 400 });
   }
 
-  if (!body.user_id) return Response.json({ error: "user_id required" }, { status: 400 });
   if (!body.title?.trim()) return Response.json({ error: "Title required" }, { status: 400 });
   const options = (body.options ?? []).filter((o) => o.label?.trim());
   if (options.length < 2) {
@@ -37,7 +38,7 @@ export async function POST(request: Request) {
 
   const { data: poll, error: pollError } = await supabaseAdmin
     .from("offer_polls")
-    .insert({ user_id: body.user_id, title: body.title.trim() })
+    .insert({ user_id: user.id, title: body.title.trim() })
     .select("id, title, created_at")
     .single();
   if (pollError || !poll) {
@@ -63,18 +64,20 @@ export async function POST(request: Request) {
   return Response.json({ ...poll, poll_options: inserted ?? [] }, { status: 201 });
 }
 
-// DELETE /api/polls?id=...&user_id=...
+// DELETE /api/polls?id=...
 export async function DELETE(request: Request) {
+  const user = await getSessionUser();
+  if (!user) return unauthorized();
+
   const { searchParams } = new URL(request.url);
   const id = searchParams.get("id");
-  const user_id = searchParams.get("user_id");
-  if (!id || !user_id) return Response.json({ error: "id and user_id required" }, { status: 400 });
+  if (!id) return Response.json({ error: "id required" }, { status: 400 });
 
   const { error } = await supabaseAdmin
     .from("offer_polls")
     .delete()
     .eq("id", id)
-    .eq("user_id", user_id);
+    .eq("user_id", user.id);
   if (error) return Response.json({ error: error.message }, { status: 500 });
   return Response.json({ success: true });
 }

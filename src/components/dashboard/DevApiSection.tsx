@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { Button } from "@/components/ui/Button";
 
 const DEFAULT_TEMPLATE = `{
   "id": "$id",
@@ -74,12 +75,12 @@ export function DevApiSection() {
   }
 
   return (
-    <div className="bg-white rounded-xl border border-slate-200 shadow-sm p-6">
+    <div className="bg-white rounded-xl border border-slate-200 p-6">
       <h2 className="text-base font-semibold text-slate-900 mb-1">
         Developer API
       </h2>
       <p className="text-xs text-slate-500 mb-4">
-        Mock endpoint returning deterministic fake job cards — handy for testing parsers.
+        Mock endpoint returning deterministic fake job cards, handy for testing parsers.
       </p>
 
       <div className="flex flex-wrap items-center gap-2 mb-3">
@@ -98,7 +99,7 @@ export function DevApiSection() {
       <div className="flex flex-wrap items-end gap-2 mb-3">
         <div>
           <label htmlFor="dev-count" className="block text-xs font-semibold text-slate-500 mb-1">
-            Count (1–25)
+            Count (1 to 25)
           </label>
           <input
             id="dev-count"
@@ -107,7 +108,7 @@ export function DevApiSection() {
             max={25}
             value={count}
             onChange={(e) => setCount(Number(e.target.value))}
-            className="tnum w-24 rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500"
+            className="tnum w-24 rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-indigo-600 focus:border-indigo-600"
           />
         </div>
         <div>
@@ -119,17 +120,12 @@ export function DevApiSection() {
             type="number"
             value={seed}
             onChange={(e) => setSeed(Number(e.target.value))}
-            className="tnum w-24 rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500"
+            className="tnum w-24 rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-indigo-600 focus:border-indigo-600"
           />
         </div>
-        <button
-          type="button"
-          onClick={handleTry}
-          disabled={loading}
-          className="bg-indigo-600 text-white text-sm font-semibold rounded-lg py-2 px-4 shadow-sm hover:bg-indigo-700 active:scale-[0.98] transition disabled:opacity-50"
-        >
+        <Button type="button" onClick={handleTry} disabled={loading}>
           {loading ? "Fetching..." : "Try it"}
-        </button>
+        </Button>
       </div>
 
       {error && (
@@ -141,9 +137,9 @@ export function DevApiSection() {
       <div className="rounded-xl border border-slate-200 overflow-hidden">
         <div className="flex flex-wrap items-center justify-between gap-2 px-3 py-2 bg-slate-950">
           <p className="text-xs font-semibold text-slate-200">
-            Mock console — POST /api/dev/jobs
+            Mock console: POST /api/dev/jobs
           </p>
-          <p className="tnum text-[11px] text-slate-400">
+          <p className="tnum text-[11px] text-slate-500">
             $id $company $position $status $description $letter $date
           </p>
         </div>
@@ -156,14 +152,14 @@ export function DevApiSection() {
           onChange={(e) => setTemplate(e.target.value)}
           rows={9}
           spellCheck={false}
-          className="tnum w-full bg-slate-950 text-slate-100 text-[11px] leading-relaxed p-3 font-mono focus:outline-none focus:ring-2 focus:ring-inset focus:ring-indigo-500 resize-y"
+          className="tnum w-full bg-slate-950 text-slate-100 text-[11px] leading-relaxed p-3 font-mono focus:outline-none focus:ring-2 focus:ring-inset focus:ring-indigo-600 resize-y"
         />
         <div className="px-3 py-2 bg-slate-950 border-t border-slate-800 flex flex-wrap items-center gap-2">
           <button
             type="button"
             onClick={handleMock}
             disabled={mocking}
-            className="bg-indigo-600 text-white text-xs font-semibold rounded-lg py-1.5 px-3 hover:bg-indigo-500 active:scale-[0.98] transition disabled:opacity-50"
+            className="tap rounded-lg bg-indigo-600 px-3 py-2 text-xs font-semibold text-white transition-colors hover:bg-indigo-700 disabled:opacity-50"
           >
             {mocking ? "Mocking..." : "Run mock → preview"}
           </button>
@@ -176,7 +172,7 @@ export function DevApiSection() {
       </div>
 
       {preview && (
-        <pre className="tnum text-[11px] leading-relaxed bg-slate-950 text-slate-100 rounded-lg p-3 overflow-auto max-h-64bg-black">
+        <pre className="tnum text-[11px] leading-relaxed bg-slate-950 text-slate-100 rounded-lg p-3 overflow-auto max-h-64">
           {preview}
         </pre>
       )}

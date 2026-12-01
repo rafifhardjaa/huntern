@@ -5,7 +5,7 @@ const API_BASE = "http://localhost:3000";
 
 const setupView = document.getElementById("setup-view");
 const clipView = document.getElementById("clip-view");
-const userIdInput = document.getElementById("user-id");
+const tokenInput = document.getElementById("clipper-token");
 const saveIdBtn = document.getElementById("save-id");
 const saveJobBtn = document.getElementById("save-job");
 const resetBtn = document.getElementById("reset-id");
@@ -31,14 +31,14 @@ function showSetupView() {
   setupView.classList.remove("hidden");
 }
 
-async function getUserId() {
-  const stored = await chrome.storage.local.get("hunternUserId");
-  return stored.hunternUserId || "";
+async function getToken() {
+  const stored = await chrome.storage.local.get("hunternToken");
+  return stored.hunternToken || "";
 }
 
 async function init() {
-  const userId = await getUserId();
-  if (userId) {
+  const token = await getToken();
+  if (token) {
     showClipView();
   } else {
     showSetupView();
@@ -46,19 +46,19 @@ async function init() {
 }
 
 saveIdBtn.addEventListener("click", async () => {
-  const value = userIdInput.value.trim();
+  const value = tokenInput.value.trim();
   if (!value) {
-    showMessage("error", "Paste your User ID first.");
+    showMessage("error", "Paste your clipper token first.");
     return;
   }
-  await chrome.storage.local.set({ hunternUserId: value });
+  await chrome.storage.local.set({ hunternToken: value });
   clearMessage();
   showClipView();
 });
 
 resetBtn.addEventListener("click", async () => {
-  await chrome.storage.local.remove("hunternUserId");
-  userIdInput.value = "";
+  await chrome.storage.local.remove("hunternToken");
+  tokenInput.value = "";
   clearMessage();
   showSetupView();
 });
@@ -91,8 +91,8 @@ function validatePage(url) {
 }
 
 saveJobBtn.addEventListener("click", async () => {
-  const userId = await getUserId();
-  if (!userId) {
+  const token = await getToken();
+  if (!token) {
     showSetupView();
     return;
   }
@@ -133,7 +133,7 @@ saveJobBtn.addEventListener("click", async () => {
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
         rawText,
-        user_id: userId,
+        token,
         page_url: tab.url || "",
         page_title: payload && typeof payload === "object" ? payload.title : "",
       }),
@@ -142,10 +142,10 @@ saveJobBtn.addEventListener("click", async () => {
 
     if (!res.ok) {
       if (res.status === 401) {
-        // Bad or stale User ID: drop back to the connect screen.
-        await chrome.storage.local.remove("hunternUserId");
+        // Bad or stale token: drop back to the connect screen.
+        await chrome.storage.local.remove("hunternToken");
         showSetupView();
-        throw new Error("Your User ID was rejected. Paste the current one from Settings.");
+        throw new Error("Your clipper token was rejected. Copy the current one from Settings.");
       }
       throw new Error(data.error || `Request failed (${res.status}).`);
     }
