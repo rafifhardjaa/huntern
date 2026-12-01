@@ -366,7 +366,7 @@ export default function Home() {
 
   if (error) {
     return (
-      <main className="w-full min-h-screen flex items-center justify-center bg-slate-50 p-8">
+      <main id="main" className="w-full min-h-screen flex items-center justify-center bg-slate-50 p-8">
         <div className="text-center rounded-2xl bg-white border border-slate-200 shadow-lg p-8 max-w-md">
           <p className="text-xl font-semibold text-slate-900 mb-2">Something went wrong</p>
           <p className="text-sm text-rose-700 mb-6">{error}</p>
@@ -443,7 +443,7 @@ export default function Home() {
           onOpenInterviews={() => setView("interviews")}
         />
 
-        <main className="flex-1 p-4 md:p-6 xl:p-8 space-y-4">
+        <main id="main" className="flex-1 p-4 md:p-6 xl:p-8 space-y-4">
           <div>
             <h1 className="text-2xl md:text-3xl font-bold tracking-tight text-slate-900">
               {VIEW_TITLES[view]}

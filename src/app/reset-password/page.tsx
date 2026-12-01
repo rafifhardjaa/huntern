@@ -67,7 +67,7 @@ export default function ResetPasswordPage() {
   }
 
   return (
-    <main className="w-full min-h-screen bg-slate-50 flex items-center justify-center p-4">
+    <main id="main" className="w-full min-h-screen bg-slate-50 flex items-center justify-center p-4">
       <div className="w-full max-w-md rounded-2xl bg-white border border-slate-200 p-6 md:p-8">
         <p className="text-sm font-semibold tracking-tight text-indigo-700">Huntern</p>
         <h1 className="text-2xl font-bold tracking-tight text-slate-900 mt-1 mb-1">

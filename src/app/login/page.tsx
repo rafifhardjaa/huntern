@@ -14,15 +14,28 @@ function authMessage(message: string): string {
   if (/failed to fetch|network|load failed/i.test(message)) {
     return "Cannot reach the server. Check your connection and try again.";
   }
-  if (/user already registered/i.test(message)) {
+  if (/user already registered|email already exists/i.test(message)) {
     return "An account with that email already exists. Log in instead.";
   }
   if (/password should be at least/i.test(message)) {
     return "Choose a password with at least 6 characters.";
   }
+  if (/email rate limit|over_email_send_rate_limit/i.test(message)) {
+    return "Too many sign-up emails sent. Wait a few minutes, then try again.";
+  }
   if (/rate limit|too many/i.test(message)) {
     return "Too many attempts. Wait a minute, then try again.";
   }
+  if (/is invalid|email_address_invalid/i.test(message)) {
+    return "That email address is not valid. Check for typos and try again.";
+  }
+  if (/signups? (are )?not allowed|signup is disabled|email signups are disabled/i.test(message)) {
+    return "New sign-ups are currently disabled. Contact the app owner.";
+  }
+  if (/database error saving new user/i.test(message)) {
+    return "We could not create your account. Please try again in a moment.";
+  }
+  if (message.trim()) return message;
   return "Something went wrong. Try again in a moment.";
 }
 
@@ -30,15 +43,27 @@ export default function LoginPage() {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
-  const [loading, setLoading] = useState(false);
+  const [busy, setBusy] = useState<"auth" | "reset" | null>(null);
+  const loading = busy !== null;
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [isSignup, setIsSignup] = useState(false);
   const router = useRouter();
 
+  const submitLabel =
+    busy === "auth"
+      ? isSignup
+        ? "Creating account..."
+        : "Logging in..."
+      : busy === "reset"
+        ? "Sending reset link..."
+        : isSignup
+          ? "Sign up"
+          : "Log in";
+
   const handleAuth = async (e: React.FormEvent) => {
     e.preventDefault();
-    setLoading(true);
+    setBusy("auth");
     setError(null);
     setNotice(null);
 
@@ -63,7 +88,7 @@ export default function LoginPage() {
     } catch (err) {
       setError(authMessage(err instanceof Error ? err.message : ""));
     } finally {
-      setLoading(false);
+      setBusy(null);
     }
   };
 
@@ -74,7 +99,7 @@ export default function LoginPage() {
       setError("Enter your email first, then choose Forgot password.");
       return;
     }
-    setLoading(true);
+    setBusy("reset");
     try {
       const { error: err } = await supabase.auth.resetPasswordForEmail(email.trim(), {
         redirectTo: `${window.location.origin}/reset-password`,
@@ -84,12 +109,12 @@ export default function LoginPage() {
     } catch (err) {
       setError(authMessage(err instanceof Error ? err.message : ""));
     } finally {
-      setLoading(false);
+      setBusy(null);
     }
   }
 
   return (
-    <main className="w-full min-h-screen bg-slate-50 flex items-center justify-center p-4">
+    <main id="main" className="w-full min-h-screen bg-slate-50 flex items-center justify-center p-4">
       <div className="w-full max-w-md rounded-2xl bg-white border border-slate-200 p-6 md:p-8">
         <p className="text-sm font-semibold tracking-tight text-indigo-700">Huntern</p>
         <h1 className="text-2xl font-bold tracking-tight text-slate-900 mt-1 mb-1">
@@ -167,7 +192,7 @@ export default function LoginPage() {
             disabled={loading}
             className="tap w-full bg-indigo-600 text-white text-sm font-semibold rounded-lg py-2.5 px-4 hover:bg-indigo-700 transition-colors disabled:opacity-50"
           >
-            {loading ? "Working..." : isSignup ? "Sign up" : "Log in"}
+            {submitLabel}
           </button>
           {!isSignup && (
             <button

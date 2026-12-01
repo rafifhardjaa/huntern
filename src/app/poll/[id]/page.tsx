@@ -124,7 +124,7 @@ export default function GuestPollPage({ params }: { params: Promise<{ id: string
   const total = (poll?.poll_options ?? []).reduce((s, o) => s + o.votes, 0);
 
   return (
-    <main className="w-full min-h-screen bg-slate-50 p-4 md:p-8">
+    <main id="main" className="w-full min-h-screen bg-slate-50 p-4 md:p-8">
       <div className="max-w-xl mx-auto space-y-4">
         <div className="rounded-xl bg-white border border-slate-200 p-4 text-center">
           <p className="text-sm font-semibold tracking-tight text-indigo-700">Huntern</p>

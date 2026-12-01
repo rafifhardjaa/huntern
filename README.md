@@ -71,6 +71,10 @@ Optional: `GEMINI_MODEL` (defaults to `gemini-1.5-flash`) and `CRON_SECRET` (pro
 3. Under **Authentication → Providers → Email**, either create your account with
    **Add user** (tick *Auto Confirm User*) or enable magic links. Turn off public signups
    if this is a single-user install.
+   For demos it is fine to disable **Confirm email** so signups log in immediately.
+   The built-in mailer is heavily rate-limited: re-enable confirmation and configure
+   custom SMTP (e.g. Resend) before any public launch, otherwise signup and password
+   reset start returning `over_email_send_rate_limit`.
 4. Run `npm run dev` and sign in.
 
 If you use the Supabase CLI instead, link the project and run `npx supabase db push`
